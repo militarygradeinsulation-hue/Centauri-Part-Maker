@@ -1,0 +1,6 @@
+{
+  "name": "Centauri Part Maker",
+  "description": "Precision 3D-printable part designer and parametric distance-field modeler for the Elegoo Centauri Carbon.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,2368 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Centauri Part Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #E4EBF0; --panel: #F4F7F9; --ink: #12293B; --muted: #56708A;
+  --line: #2A6B9C; --rule: #C2CFD9; --part: #EFA51A; --part-ink: #2B1D00;
+  --bad: #B8321F; --ok: #1F7A4D; --field: #FFFFFF;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0E1A25; --panel: #15232F; --ink: #DDE8F1; --muted: #8CA3B6;
+    --line: #72B7E8; --rule: #2A3D4D; --part: #F4B63C; --part-ink: #2B1D00;
+    --bad: #FF8A75; --ok: #6FD39E; --field: #0E1A25;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0E1A25; --panel: #15232F; --ink: #DDE8F1; --muted: #8CA3B6;
+  --line: #72B7E8; --rule: #2A3D4D; --part: #F4B63C; --part-ink: #2B1D00;
+  --bad: #FF8A75; --ok: #6FD39E; --field: #0E1A25;
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; min-height: 100%; background: var(--paper); color: var(--ink);
+  font: 400 16px/1.45 "Barlow", "Helvetica Neue", Arial, sans-serif;
+}
+h1, h2, .num { font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 600; }
+h1 { font-size: 1.5rem; line-height: 1.1; margin: 0; letter-spacing: 0.01em; }
+h2 { font-size: 1.25rem; line-height: 1.2; margin: 0 0 0.6rem; }
+p { margin: 0 0 0.6rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+
+.app { display: grid; grid-template-columns: 1fr; min-height: 100%; }
+.stage { position: relative; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.view { position: relative; height: 46vh; min-height: 300px; touch-action: none; cursor: grab; outline-offset: -3px; }
+.view.dragging { cursor: grabbing; }
+.viewbar { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
+.viewbar > * { pointer-events: auto; }
+.viewbar button.quiet { padding: 5px 9px; font-size: 0.8125rem; background: var(--panel); cursor: pointer; }
+.viewbar .hint { font-size: 0.8125rem; color: var(--muted); margin-left: 4px; pointer-events: none; }
+@media (max-width: 899px) { .viewbar .hint { display: none; } }
+.view canvas { display: block; width: 100%; height: 100%; }
+.tag {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  font: 600 0.95rem/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-variant-numeric: tabular-nums;
+  color: var(--line); background: var(--paper); padding: 2px 5px; border-radius: 2px;
+}
+.titlebar { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 14px; pointer-events: none; }
+.titlebar > * { pointer-events: auto; }
+.titlebar .sub { font-size: 0.8125rem; color: var(--muted); margin-top: 2px; }
+.readout {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+  padding: 10px 14px; border-top: 1px solid var(--rule); background: var(--panel);
+}
+.readout .size { font-size: 1.375rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fit { font-weight: 500; font-size: 0.9375rem; }
+.fit.ok { color: var(--ok); } .fit.bad { color: var(--bad); }
+
+.panel { background: var(--panel); padding: 4px 14px 28px; }
+.panel section { padding: 18px 0; border-bottom: 1px solid var(--rule); }
+.panel section:last-child { border-bottom: 0; }
+label { display: block; font-weight: 500; font-size: 0.9375rem; margin-bottom: 4px; }
+textarea, input[type="number"], input[type="text"] {
+  width: 100%; font: inherit; color: var(--ink); background: var(--field);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 9px 10px;
+}
+textarea { min-height: 92px; resize: vertical; }
+textarea:focus-visible, input:focus-visible, button:focus-visible, .view:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+.row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.row > .grow { flex: 1 1 120px; min-width: 0; }
+.field { margin-bottom: 12px; }
+.unit { position: relative; }
+.unit input { padding-right: 38px; font-variant-numeric: tabular-nums; }
+.unit::after { content: "mm"; position: absolute; right: 10px; bottom: 10px; color: var(--muted); font-size: 0.875rem; pointer-events: none; }
+
+button {
+  font: 500 1rem/1.2 "Barlow", "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+  background: transparent; border: 1px solid var(--muted); border-radius: 4px; padding: 10px 14px; cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--part); border-color: var(--part); color: var(--part-ink); font-weight: 600; }
+button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: var(--part); }
+button.quiet { padding: 7px 10px; font-size: 0.875rem; background: var(--panel); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+.photo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.photo img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid var(--rule); }
+.status { min-height: 1.4em; margin-top: 10px; font-size: 0.9375rem; }
+.status.bad { color: var(--bad); }
+.check { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-weight: 400; }
+.look { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.swatches { display: flex; gap: 6px; }
+.swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--muted); }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--line); outline-offset: 2px; }
+select { font: inherit; font-size: 0.875rem; color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: 4px; padding: 5px 6px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); margin-right: 2px; align-self: center; transition: transform 0.15s; }
+details.fold[open] > summary::before { transform: rotate(45deg); }
+details.fold > summary:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+.ftitle { font: 600 1.25rem/1.2 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+.fmeta { font-size: 0.875rem; color: var(--muted); }
+.fmeta.bad { color: var(--bad); }
+details.fold[open] > summary { margin-bottom: 10px; }
+.check input { width: 18px; height: 18px; accent-color: var(--line); }
+
+dl.dims { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 10px 0 0; }
+dl.dims dt { color: var(--muted); }
+dl.dims dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+ul.notes { margin: 8px 0 0; padding-left: 1.1em; }
+ul.notes li { margin-bottom: 3px; }
+.warn { border-left: 3px solid var(--bad); padding: 6px 0 6px 10px; margin: 10px 0 0; }
+[hidden] { display: none !important; }
+h3 { font: 600 1.0625rem/1.25 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; margin: 0 0 4px; }
+h3.sub3 { margin-top: 16px; }
+.photo { flex-wrap: wrap; }
+.plan { margin-top: 14px; padding: 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+.params { margin-top: 6px; }
+.prow { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 2px 10px; align-items: center; padding: 8px 0 8px 10px; border-bottom: 1px solid var(--rule); border-left: 3px solid transparent; }
+.prow.needs { border-left-color: var(--part); }
+.prow .ptop { min-width: 0; }
+.prow label { margin: 0; font-weight: 500; font-size: 0.9375rem; }
+.prow .unit input { padding: 6px 34px 6px 8px; }
+.prow .unit::after { bottom: 7px; }
+.src { display: inline-block; font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+.src-estimate { color: var(--bad); }
+.src-standard { color: var(--ok); }
+.src-user, .src-photo { color: var(--line); }
+.pnote, .pchk { grid-column: 1 / -1; margin: 2px 0 0; font-size: 0.8125rem; color: var(--muted); }
+.pchk.ok { color: var(--ok); } .pchk.bad { color: var(--bad); }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(8, 16, 24, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; }
+.msheet { background: var(--panel); color: var(--ink); border-radius: 8px; width: 100%; max-width: 900px; padding: 14px 16px 18px; }
+.mhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.mhead h2 { margin: 0; }
+.msheet select { width: 100%; padding: 9px 10px; font-size: 1rem; }
+.mwrap { width: 100%; display: flex; justify-content: center; background: var(--paper); border-radius: 4px; margin-top: 6px; }
+.mwrap canvas { display: block; touch-action: none; cursor: crosshair; max-width: 100%; }
+.mlist { list-style: none; margin: 10px 0 8px; padding: 0; }
+.mlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--rule); }
+.mlist input { padding: 6px 8px; }
+.mval { font-variant-numeric: tabular-nums; font-weight: 600; }
+body.modal-open { overflow: hidden; }
+
+@media (min-width: 900px) {
+  html, body { height: 100%; }
+  .app { grid-template-columns: 420px minmax(0, 1fr); height: 100%; }
+  .panel { order: 1; overflow-y: auto; border-right: 1px solid var(--rule); padding: 4px 22px 28px; }
+  .stage { order: 2; display: flex; flex-direction: column; border-bottom: 0; }
+  .view { flex: 1; height: auto; min-height: 0; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <div class="view" id="view" tabindex="0" role="img" aria-label="3D view of the part on the printer bed. Drag to turn in any direction, right-drag, shift-drag or two fingers to move, scroll or pinch to zoom, double-click to reset. Arrow keys turn, shift and arrow keys move, Home resets.">
+      <div class="tag" id="tagX"></div><div class="tag" id="tagY"></div><div class="tag" id="tagZ"></div>
+      <div class="viewbar" id="viewbar" role="group" aria-label="Camera views">
+        <button type="button" class="quiet" data-view="home">3D</button>
+        <button type="button" class="quiet" data-view="front">Front</button>
+        <button type="button" class="quiet" data-view="back">Back</button>
+        <button type="button" class="quiet" data-view="left">Left</button>
+        <button type="button" class="quiet" data-view="right">Right</button>
+        <button type="button" class="quiet" data-view="top">Top</button>
+        <button type="button" class="quiet" data-view="bottom">Bottom</button>
+        <span class="hint">Drag to turn. Right-drag or two fingers to move. Double-click to reset.</span>
+      </div>
+    </div>
+    <div class="titlebar">
+      <div>
+        <h1>Centauri Part Maker</h1>
+        <div class="sub" id="partName">Shelf bracket</div>
+      </div>
+      <button class="quiet" id="frameBtn" type="button" aria-pressed="false">Show whole bed</button>
+    </div>
+    <div class="readout">
+      <span class="num size" id="sizeText">–</span>
+      <span class="fit" id="fitText"></span>
+      <span class="muted small" id="volText"></span>
+      <span class="look">
+        <span class="swatches" id="swatches" role="group" aria-label="Filament colour"></span>
+        <select id="finish" aria-label="Surface finish">
+          <option value="matte">Matte</option><option value="satin" selected>Satin</option><option value="gloss">Gloss</option>
+        </select>
+      </span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <section class="edit">
+      <h2>Change this part</h2>
+      <div class="field">
+        <label for="change" class="vh">What to change</label>
+        <textarea id="change" style="min-height:64px" placeholder="Make the holes fit M5 screws and round the corners"></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="changeBtn">Apply the change</button>
+        <button type="button" id="stopBtn" hidden>Stop</button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section>
+      <h2>Describe a new part</h2>
+      <div class="field">
+        <label for="prompt">What do you need printed?</label>
+        <textarea id="prompt" placeholder="A phone stand shaped like a whale tail, holds the phone at 60 degrees"></textarea>
+      </div>
+      <div id="photoBlock" hidden>
+        <div class="photo">
+          <img id="photoThumb" alt="" hidden>
+          <button type="button" id="photoBtn">Add a photo</button>
+          <button type="button" class="quiet" id="photoClear" hidden>Remove photo</button>
+          <input type="file" id="photoInput" accept="image/*" hidden>
+          <button type="button" class="quiet" id="measureBtn" hidden>Measure on the photo</button>
+        </div>
+        <p class="small muted" id="measureSummary" hidden></p>
+      </div>
+      <div class="field">
+        <label for="refSize">Longest side, if you know it</label>
+        <div class="unit"><input type="number" id="refSize" inputmode="decimal" min="1" max="256" step="0.1" placeholder="Leave blank and Claude works it out"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="confirm" checked> Show me the dimensions to confirm before building</label>
+      <label class="check" id="refineRow" hidden><input type="checkbox" id="refine" checked> Check the renders and refine once. Slower, better.</label>
+      <div class="actions">
+        <button type="button" class="primary" id="makeBtn">Make the part</button>
+      </div>
+      <div class="plan" id="planBox" hidden>
+        <h3 id="planName"></h3>
+        <p class="small muted" id="planSummary"></p>
+        <p class="small" id="planHint"></p>
+        <div class="params" id="planList"></div>
+        <div class="actions">
+          <button type="button" class="primary" id="buildBtn">Build with these dimensions</button>
+          <button type="button" id="cancelPlan">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+    <details class="fold" id="sizeFold">
+      <summary><span class="ftitle">Size and dimensions</span><span class="fmeta" id="sizeMeta"></span></summary>
+      <p class="muted small" id="summary"></p>
+      <div class="row">
+        <div class="grow"><label for="dimX">Width (X)</label><div class="unit"><input type="number" id="dimX" inputmode="decimal" min="0.1" step="0.1"></div></div>
+        <div class="grow"><label for="dimY">Depth (Y)</label><div class="unit"><input type="number" id="dimY" inputmode="decimal" min="0.1" step="0.1"></div></div>
+        <div class="grow"><label for="dimZ">Height (Z)</label><div class="unit"><input type="number" id="dimZ" inputmode="decimal" min="0.1" step="0.1"></div></div>
+      </div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="lock" checked> Keep proportions</label>
+      <div class="warn" id="fitWarn" hidden>
+        <p id="fitWarnText"></p>
+        <button type="button" id="fitBtn">Shrink to fit the printer</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="quiet" data-turn="x">Tip forward 90°</button>
+        <button type="button" class="quiet" data-turn="y">Tip sideways 90°</button>
+        <button type="button" class="quiet" data-turn="z">Spin 90°</button>
+        <button type="button" class="quiet" id="resetBtn">Reset size and position</button>
+      </div>
+      <h3 class="sub3">Dimensions</h3>
+      <p class="small muted" id="paramHelp">Type a measured value and the part rebuilds to match. Highlighted rows are critical sizes that are still estimates.</p>
+      <div class="params" id="dimList"></div>
+      <div class="status small" id="paramStatus" role="status" aria-live="polite"></div>
+      <ul class="notes small muted" id="noteList"></ul>
+    </details>
+    </section>
+
+    <section>
+      <h2>Get the files</h2>
+      <p class="small muted">One zip with an STL, a 3MF and a dimension sheet, all in millimetres. Open the STL or 3MF in ElegooSlicer, slice it, then send it to the Centauri.</p>
+      <button type="button" class="primary" id="saveBtn">Download print files</button>
+      <div class="status" id="saveStatus" role="status" aria-live="polite"></div>
+    </section>
+  </div>
+</div>
+
+<div class="modal" id="measure" hidden role="dialog" aria-modal="true" aria-labelledby="measureTitle">
+  <div class="msheet">
+    <div class="mhead">
+      <h2 id="measureTitle">Measure on the photo</h2>
+      <button type="button" class="primary" id="measureDone">Done</button>
+    </div>
+    <div class="row">
+      <div class="grow">
+        <label for="refType">Something in the photo with a known size</label>
+        <select id="refType"></select>
+      </div>
+      <div class="grow" id="refCustomWrap" hidden>
+        <label for="refCustom">Its real length</label>
+        <div class="unit"><input type="number" id="refCustom" inputmode="decimal" min="0.1" step="any"></div>
+      </div>
+    </div>
+    <p class="small" id="measureHelp"></p>
+    <div class="mwrap" id="mwrap"><canvas id="mcanvas"></canvas></div>
+    <div class="actions">
+      <button type="button" id="addMeasure">Add a measurement</button>
+      <button type="button" class="quiet" id="resetRef">Redo the reference</button>
+    </div>
+    <ul class="mlist" id="mlist"></ul>
+    <p class="small muted">For the best accuracy, shoot straight on from a metre or more away, with the reference flat beside the object and level with the surface you measure.</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---------- Core: spec -> distance field -> smooth mesh -> files (no DOM) ---------- */
+var Core = (function () {
+  var BED = 256, RAD = Math.PI / 180;
+  var TRI = 'aaaaaaaaaaaaaaaabjeaaaaaaaaaaaaabckaaaaaaaaaaaaacjekjcaaaaaaaaaacdlaaaaaaaaaaaaabjecdlaaaaaaaaaakdlbdkaaaaaaaaaadjedljlkjaaaaaaaemdaaaaaaaaaaaaabmdjmbaaaaaaaaaackbdemaaaaaaaaaacmdckmkjmaaaaaaaelcmleaaaaaaaaaablcbjljmlaaaaaaaekbemkmlkaaaaaaakjlljmaaaaaaaaaafijaaaaaaaaaaaaafebiefaaaaaaaaaabckjfiaaaaaaaaaafckficiecaaaaaaacdljfiaaaaaaaaaaefiebfcdlaaaaaaakdlkbdjfiaaaaaaadlkdkidieikfaaaajfiemdaaaaaaaaaamfimdfdbfaaaaaaakbcjfidemaaaaaaafimkfmkmdkdcaaaaelcemlijfaaaaaaacmlcfmcbfimfaaaafijkbmkmlmbeaaaafimfmkkmlaaaaaaakgfaaaaaaaaaaaaakgfbjeaaaaaaaaaabgfcgbaaaaaaaaaajgfjegecgaaaaaaacdlkgfaaaaaaaaaaebjcdlfkgaaaaaaagdlgfdfbdaaaaaaadlgedgegfefjaaaakgfdemaaaaaaaaaabmdbjmfkgaaaaaaabgfbcgdemaaaaaaadcgdgjdjmfjgaaaalemlcekgfaaaaaaafkgbjcjlcjmlaaaagfbgbmgmlmbeaaaagfjgjlljmaaaaaaakijgikaaaaaaaaaakebkgegieaaaaaaabijbcicgiaaaaaaacgeegiaaaaaaaaaakijkgilcdaaaaaaalcdkgbgebgieaaaajbdjdgjgilgdaaaadlgdgeegiaaaaaaaikgijkemdaaaaaaakgikidkdbdimaaaadembcjcijcgiaaaamdcmciicgaaaaaaakgjjgilcelemaaaagibgbkimbcblmlbamlbmbelgbjbigibamlgimgaaaaaaaaaalhgaaaaaaaaaaaaabjeglhaaaaaaaaaakbcglhaaaaaaaaaacjeckjglhaaaaaaachgdhcaaaaaaaaaachgcdhebjaaaaaaakhgkbhbdhaaaaaaagkjgjdgdhedjaaaademlhgaaaaaaaaaambjmdblhgaaaaaaabckdemglhaaaaaaaglhckdkmdkjmaaaahemhgegceaaaaaaabjmbmgbgcgmhaaaaemhbehbhgbgkaaaahgkhkmmkjaaaaaaaglhfijaaaaaaaaaafebfiehglaaaaaaackbglhjfiaaaaaaalhgckicieikfaaaahcdhgcfijaaaaaaacdggdhebfefiaaaajfikbgbhgbdhaaaaiekikfedkgkhdhkaemdijflhgaaaaaaaglhfidfdbdimaaaabckfijdemglhaaaakdckmdkfmimfglhajfiemgegcgmhaaaagcmgmhcbmimfbfmabgkbhgbehmhejfiahgkhkmfikimkaaaalfkhflaaaaaaaaaaflhfklbjeaaaaaaalbclhbhfbaaaaaaajecjchjhfhclaaaacfkcdfdhfaaaaaaaebjcdkdfkdhfaaaabdffdhaaaaaaaaaajedjdffdhaaaaaaalfklhfmdeaaaaaaabjddjmfklflhaaaaemdbchbhfhclaaaahfchclfjcdcmjmcakhfkehkcemheaaaajmcjcbmhckcfhfcaemhehbbhfaaaaaaahfjmhjaaaaaaaaaailhijljklaaaaaaabieblibklhilaaaalhiclicijcjbaaaalhiliccieaaaaaaacdhchjcjkjhiaaaadhkdkchikbkeiekaijbibhhbdaaaaaaaiedhidaaaaaaaaaademlhjljkjhiaaaadbidimbkihilkliacjbcijclihildemamdcmcilhchicaaaajkhjhikchmhecehabkcmhiaaaaaaaaaaijbibhembmhbaaaaimhaaaaaaaaaaaaaihmaaaaaaaaaaaaaebjmihaaaaaaaaaabckmihaaaaaaaaaajckjecmihaaaaaaalcdhmiaaaaaaaaaacdlebjhmiaaaaaaadkbdlkhmiaaaaaaahmidleljelkjaaaaidehdiaaaaaaaaaaibjihbhdbaaaaaaadihdeibckaaaaaaachdcjhckjjihaaaalihlciceiaaaaaaalihcilcjicbjaaaabeibilblkhliaaaaihliljjlkaaaaaaahjfmjhaaaaaaaaaaehmebhbfhaaaaaaajhmjfhkbcaaaaaaakfhkhekecmehaaaahjfhmjdlcaaaaaaacdlebmbhmbfhaaaafmjfhmbdkdlkaaaalkeledkfemehfheajdejfdfhdaaaaaaabfdfhdaaaaaaaaaackbdefdfhfejaaaackfcfddfhaaaaaaajcejhcjfhhlcaaaalcblbhhbfaaaaaaafhefejhlebeklkealkfhlfaaaaaaaaaafkgihmaaaaaaaaaabjefkgmihaaaaaaagbcgfbihmaaaaaaamihjefegfecgaaaakgflcdihmaaaaaaahmicdlbjefkgaaaaihmgflfdlfbdaaaaefjegfedglgdmihaideihdgfkaaaaaaakgfbjhbhdhjiaaaaehdeihcgbgfbaaaahdjhjidcjfjgcgjakgflchcihceiaaaachlcihcbijibkgfafblflgbelhlieilaihliljgflfjlaaaahkghmkmjkaaaaaaaehmbhebghbkgaaaabmjbgmbcgghmaaaahmeheggecaaaaaaacdlkgmkmjmghaaaabmebhmbkhghkcdlamjgmghjbglgdbdgahmehegdlelgeaaaagjkgdjghdejdaaaakghkhbbhdaaaaaaacgjcjbghjejdhdjacghdchaaaaaaaaaacehchlejhghkjkhalcblbhkgbghbaaaabejghlaaaaaaaaaalghaaaaaaaaaaaaamgligmaaaaaaaaaamglmigjebaaaaaaagmiglmckbaaaaaaaliglmikjcjecaaaamcdmicigcaaaaaaabjecdicigidmaaaakigkdikbddmiaaaaigdidmgkdedjkjdadgldegeigaaaaaaajdbjgdjigldgaaaakbcglegeieldaaaakjdkdcjidldgigdacegeigaaaaaaaaaabjibiccigaaaaaaakbekeggeiaaaaaaakjigkiaaaaaaaaaagjfgljlmjaaaaaaagbfgmbglmmebaaaabckjfljlmlfgaaaalmflfgmefkfcecfadgcdjgdmjfgjaaaabfmbmefgmdmcgcmabdgbgkdmgfgjmjgakfgdmeaaaaaaaaaadglegdefgejfaaaagldgdffdbaaaaaaaeldeglejgfgjbckagldgdfckdkfdaaaajfgjgeegcaaaaaaabfgcbgaaaaaaaaaajfgjgekbgbegaaaakfgaaaaaaaaaaaaafmifkmklmaaaaaaabjefkikmiklmaaaaclmcmfcfbifmaaaaecfefjclfifmlmfafmikmfkdmkcdaaaakifkmikcmdmcbjeamifmfddfbaaaaaaamifmfdjefedfaaaadkldikdeiifkaaaaklikifldijibdbiaeileldiflclbfblacldjifaaaaaaaaaafkcfciiceaaaaaaafkcfcibjcjicaaaafbeifeaaaaaaaaaafjiaaaaaaaaaaaaakljlmjaaaaaaaaaaebkekmmklaaaaaaabclbljjlmaaaaaaaeclmelaaaaaaaaaacdmcmkkmjaaaaaaaebkekmcdkdmkaaaabdmjbmaaaaaaaaaaedmaaaaaaaaaaaaadejdjlljkaaaaaaakldbkdaaaaaaaaaadejdjlbcjcljaaaacldaaaaaaaaaaaaacejkcjaaaaaaaaaabkcaaaaaaaaaaaaabejaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+  function num(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+  function pos(v, d) { v = Number(v); return isFinite(v) && v > 0 ? v : d; }
+  function vec3(v, d) {
+    if (!Array.isArray(v)) return d.slice();
+    return [num(v[0], d[0]), num(v[1], d[1]), num(v[2], d[2])];
+  }
+  function clamp01(t) { return t < 0 ? 0 : t > 1 ? 1 : t; }
+
+  function cleanPoints(points) {
+    if (!Array.isArray(points)) throw new Error('A profile shape has no points');
+    var out = [];
+    points.forEach(function (p) {
+      if (!Array.isArray(p)) return;
+      var x = num(p[0], NaN), y = num(p[1], NaN);
+      if (!isFinite(x) || !isFinite(y)) return;
+      var last = out[out.length - 1];
+      if (last && Math.abs(last[0] - x) < 1e-6 && Math.abs(last[1] - y) < 1e-6) return;
+      out.push([x, y]);
+    });
+    if (out.length > 2) {
+      var f = out[0], l = out[out.length - 1];
+      if (Math.abs(f[0] - l[0]) < 1e-6 && Math.abs(f[1] - l[1]) < 1e-6) out.pop();
+    }
+    if (out.length < 3) throw new Error('A profile shape needs at least 3 points');
+    return out;
+  }
+
+  /* signed distance to a closed 2D polygon */
+  function polygon(pts) {
+    var n = pts.length, vx = new Float64Array(n), vy = new Float64Array(n);
+    for (var i = 0; i < n; i++) { vx[i] = pts[i][0]; vy[i] = pts[i][1]; }
+    return function (px, py) {
+      var dx = px - vx[0], dy = py - vy[0], d = dx * dx + dy * dy, s = 1;
+      for (var i = 0, j = n - 1; i < n; j = i, i++) {
+        var ex = vx[j] - vx[i], ey = vy[j] - vy[i], wx = px - vx[i], wy = py - vy[i];
+        var t = clamp01((wx * ex + wy * ey) / (ex * ex + ey * ey));
+        var bx = wx - ex * t, by = wy - ey * t, bd = bx * bx + by * by;
+        if (bd < d) d = bd;
+        var c1 = py >= vy[i], c2 = py < vy[j], c3 = ex * wy > ey * wx;
+        if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+      }
+      return s * Math.sqrt(d);
+    };
+  }
+
+  /* rounded cone between two points (a capsule when the radii match) */
+  function roundCone(a, b, r1, r2) {
+    var bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+    var l2 = bax * bax + bay * bay + baz * baz, rr = r1 - r2, a2 = l2 - rr * rr;
+    if (l2 < 1e-9 || a2 <= 1e-9) {
+      var c = r1 >= r2 ? a : b, r = Math.max(r1, r2);
+      return function (x, y, z) { x -= c[0]; y -= c[1]; z -= c[2]; return Math.sqrt(x * x + y * y + z * z) - r; };
+    }
+    var il2 = 1 / l2, sg = rr < 0 ? -1 : 1;
+    return function (x, y, z) {
+      var pax = x - a[0], pay = y - a[1], paz = z - a[2];
+      var yy = pax * bax + pay * bay + paz * baz, zz = yy - l2;
+      var qx = pax * l2 - bax * yy, qy = pay * l2 - bay * yy, qz = paz * l2 - baz * yy;
+      var x2 = qx * qx + qy * qy + qz * qz, y2 = yy * yy * l2, z2 = zz * zz * l2;
+      var k = sg * rr * rr * x2;
+      if ((zz < 0 ? -1 : 1) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+      if ((yy < 0 ? -1 : 1) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+      return (Math.sqrt(x2 * a2 * il2) + yy * rr) * il2 - r1;
+    };
+  }
+
+  function boxOf(list) {
+    var b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    list.forEach(function (c) {
+      for (var i = 0; i < 3; i++) { if (c[i] < b[i]) b[i] = c[i]; if (c[i + 3] > b[i + 3]) b[i + 3] = c[i + 3]; }
+    });
+    return b;
+  }
+  function grow(b, r) { return [b[0] - r, b[1] - r, b[2] - r, b[3] + r, b[4] + r, b[5] + r]; }
+  function corners(b) {
+    var out = [];
+    for (var i = 0; i < 8; i++) out.push([b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]]);
+    return out;
+  }
+
+  function compile(model) {
+    var count = 0;
+
+    function kids(n) {
+      var list = Array.isArray(n.children) ? n.children : (n.child ? [n.child] : []);
+      if (!list.length) throw new Error('"' + n.type + '" needs children');
+      return list.map(node);
+    }
+    function blendOf(n) { return Math.max(0, Math.min(60, num(n.blend, 0))); }
+
+    function shape(n) {
+      var type = String(n.type || '').toLowerCase();
+      switch (type) {
+        case 'sphere': {
+          var r = pos(n.radius, 5);
+          return { f: function (x, y, z) { return Math.sqrt(x * x + y * y + z * z) - r; }, bb: [-r, -r, -r, r, r, r] };
+        }
+        case 'ellipsoid': {
+          var e = vec3(n.radii || n.size, [10, 6, 4]).map(function (v) { return Math.max(0.2, Math.abs(v)); });
+          var mn = Math.min(e[0], e[1], e[2]);
+          return {
+            f: function (x, y, z) {
+              var ax = x / e[0], ay = y / e[1], az = z / e[2];
+              var k0 = Math.sqrt(ax * ax + ay * ay + az * az);
+              if (k0 < 1e-9) return -mn;
+              ax /= e[0]; ay /= e[1]; az /= e[2];
+              return k0 * (k0 - 1) / Math.sqrt(ax * ax + ay * ay + az * az);
+            },
+            bb: [-e[0], -e[1], -e[2], e[0], e[1], e[2]]
+          };
+        }
+        case 'box': {
+          var s = vec3(n.size, [10, 10, 10]).map(function (v) { return Math.max(0.1, Math.abs(v)) / 2; });
+          var br = Math.max(0, Math.min(num(n.radius, 0), Math.min(s[0], s[1], s[2]) - 0.01));
+          var hx = s[0] - br, hy = s[1] - br, hz = s[2] - br;
+          return {
+            f: function (x, y, z) {
+              var qx = Math.abs(x) - hx, qy = Math.abs(y) - hy, qz = Math.abs(z) - hz;
+              var ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0, oz = qz > 0 ? qz : 0;
+              var m = qx > qy ? (qx > qz ? qx : qz) : (qy > qz ? qy : qz);
+              return Math.sqrt(ox * ox + oy * oy + oz * oz) + (m < 0 ? m : 0) - br;
+            },
+            bb: [-s[0], -s[1], -s[2], s[0], s[1], s[2]]
+          };
+        }
+        case 'cylinder': {
+          var h = pos(n.height, 10) / 2;
+          var r1 = Math.max(0, num(n.radius, 5));
+          var r2 = n.radius2 === undefined || n.radius2 === null ? r1 : Math.max(0, num(n.radius2, r1));
+          if (r1 < 0.01 && r2 < 0.01) r1 = r2 = 1;
+          var R = Math.max(r1, r2);
+          var rd = Math.max(0, Math.min(num(n.round, 0), h - 0.01, Math.min(r1, r2) - 0.01));
+          var a1 = r1 - rd, a2 = r2 - rd, hh = h - rd, k2x = a2 - a1, k2y = 2 * hh, kk = k2x * k2x + k2y * k2y;
+          return {
+            f: function (x, y, z) {
+              var q = Math.sqrt(x * x + y * y);
+              var lim = z < 0 ? a1 : a2;
+              var cax = q - (q < lim ? q : lim), cay = Math.abs(z) - hh;
+              var t = clamp01(((a2 - q) * k2x + (hh - z) * k2y) / kk);
+              var cbx = q - a2 + k2x * t, cby = z - hh + k2y * t;
+              var d1 = cax * cax + cay * cay, d2 = cbx * cbx + cby * cby;
+              return ((cbx < 0 && cay < 0) ? -1 : 1) * Math.sqrt(d1 < d2 ? d1 : d2) - rd;
+            },
+            bb: [-R, -R, -h, R, R, h]
+          };
+        }
+        case 'capsule': {
+          var a = vec3(n.from, [0, 0, 0]), b = vec3(n.to, [0, 0, 10]);
+          var c1 = pos(n.radius, 3), c2 = n.radius2 === undefined || n.radius2 === null ? c1 : pos(n.radius2, c1);
+          return {
+            f: roundCone(a, b, c1, c2),
+            bb: boxOf([[a[0] - c1, a[1] - c1, a[2] - c1, a[0] + c1, a[1] + c1, a[2] + c1],
+              [b[0] - c2, b[1] - c2, b[2] - c2, b[0] + c2, b[1] + c2, b[2] + c2]])
+          };
+        }
+        case 'path': {
+          var pts = (Array.isArray(n.points) ? n.points : []).filter(Array.isArray).map(function (p) { return vec3(p, [0, 0, 0]); });
+          if (pts.length < 2) throw new Error('A path needs at least 2 points');
+          if (pts.length > 60) pts = pts.slice(0, 60);
+          if (pts.length > 2) {
+            /* smooth the polyline with a Catmull-Rom curve through the points */
+            var sub = Math.max(1, Math.min(6, Math.round(72 / (pts.length - 1)))), sm = [], np = pts.length;
+            for (var si = 0; si < np - 1; si++) {
+              var q0 = pts[si > 0 ? si - 1 : 0], q1 = pts[si], q2 = pts[si + 1], q3 = pts[si + 2 < np ? si + 2 : np - 1];
+              for (var sj = 0; sj < sub; sj++) {
+                var u = sj / sub, u2 = u * u, u3 = u2 * u, pt = [0, 0, 0];
+                for (var sa = 0; sa < 3; sa++) {
+                  pt[sa] = 0.5 * (2 * q1[sa] + (q2[sa] - q0[sa]) * u + (2 * q0[sa] - 5 * q1[sa] + 4 * q2[sa] - q3[sa]) * u2 + (3 * q1[sa] - q0[sa] - 3 * q2[sa] + q3[sa]) * u3);
+                }
+                sm.push(pt);
+              }
+            }
+            sm.push(pts[np - 1]);
+            pts = sm;
+          }
+          var p1 = pos(n.radius, 3), p2 = n.radius2 === undefined || n.radius2 === null ? p1 : pos(n.radius2, p1);
+          var len = [0], i;
+          for (i = 1; i < pts.length; i++) {
+            len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+          }
+          var total = len[len.length - 1] || 1, segs = [], boxes = [];
+          for (i = 1; i < pts.length; i++) {
+            var ra = p1 + (p2 - p1) * len[i - 1] / total, rb = p1 + (p2 - p1) * len[i] / total;
+            if (len[i] - len[i - 1] < 1e-6) continue;
+            segs.push(roundCone(pts[i - 1], pts[i], ra, rb));
+            var A = pts[i - 1], B = pts[i];
+            boxes.push([A[0] - ra, A[1] - ra, A[2] - ra, A[0] + ra, A[1] + ra, A[2] + ra], [B[0] - rb, B[1] - rb, B[2] - rb, B[0] + rb, B[1] + rb, B[2] + rb]);
+          }
+          if (!segs.length) throw new Error('A path has no length');
+          return {
+            f: function (x, y, z) {
+              var d = segs[0](x, y, z);
+              for (var s = 1; s < segs.length; s++) { var v = segs[s](x, y, z); if (v < d) d = v; }
+              return d;
+            },
+            bb: boxOf(boxes)
+          };
+        }
+        case 'torus': {
+          var tr = pos(n.tubeRadius, 2), rg = pos(n.ringRadius, 10);
+          return {
+            f: function (x, y, z) { var q = Math.sqrt(x * x + y * y) - rg; return Math.sqrt(q * q + z * z) - tr; },
+            bb: [-rg - tr, -rg - tr, -tr, rg + tr, rg + tr, tr]
+          };
+        }
+        case 'extrude': {
+          var ep = cleanPoints(n.points), poly = polygon(ep), eh = pos(n.height, 5) / 2;
+          var er = Math.max(0, Math.min(num(n.round, 0), eh - 0.01)), ehh = eh - er;
+          var xs = ep.map(function (p) { return p[0]; }), ys = ep.map(function (p) { return p[1]; });
+          return {
+            f: function (x, y, z) {
+              var d2 = poly(x, y) + er, wz = Math.abs(z - eh) - ehh;
+              var ox = d2 > 0 ? d2 : 0, oz = wz > 0 ? wz : 0, m = d2 > wz ? d2 : wz;
+              return Math.sqrt(ox * ox + oz * oz) + (m < 0 ? m : 0) - er;
+            },
+            bb: [Math.min.apply(null, xs), Math.min.apply(null, ys), 0, Math.max.apply(null, xs), Math.max.apply(null, ys), eh * 2]
+          };
+        }
+        case 'revolve': {
+          var rp = cleanPoints(n.points).map(function (p) { return [Math.max(0, p[0]), p[1]]; });
+          var rpoly = polygon(rp);
+          var mr = Math.max.apply(null, rp.map(function (p) { return p[0]; }));
+          var zs = rp.map(function (p) { return p[1]; });
+          return {
+            f: function (x, y, z) { return rpoly(Math.sqrt(x * x + y * y), z); },
+            bb: [-mr, -mr, Math.min.apply(null, zs), mr, mr, Math.max.apply(null, zs)]
+          };
+        }
+        case 'union': case 'hull': {
+          var ch = kids(n), k = blendOf(n), nn = ch.length;
+          if (nn === 1) return ch[0];
+          return {
+            f: function (x, y, z) {
+              var d = Infinity;
+              for (var i = 0; i < nn; i++) {
+                var c = ch[i], b = c.bb;
+                var lx = b[0] - x > x - b[3] ? b[0] - x : x - b[3];
+                var ly = b[1] - y > y - b[4] ? b[1] - y : y - b[4];
+                var lz = b[2] - z > z - b[5] ? b[2] - z : z - b[5];
+                if ((lx > ly ? (lx > lz ? lx : lz) : (ly > lz ? ly : lz)) > d + k) continue;
+                var v = c.f(x, y, z);
+                if (k > 0 && d !== Infinity) {
+                  var hh = k - Math.abs(d - v);
+                  if (hh > 0) { hh /= k; d = (d < v ? d : v) - hh * hh * k * 0.25; } else if (v < d) d = v;
+                } else if (v < d) d = v;
+              }
+              return d;
+            },
+            bb: grow(boxOf(ch.map(function (c) { return c.bb; })), k * 0.25)
+          };
+        }
+        case 'subtract': {
+          var sc = kids(n), sk = blendOf(n), base = sc[0], cut = sc.slice(1), cn = cut.length;
+          if (!cn) return base;
+          return {
+            f: function (x, y, z) {
+              var d = base.f(x, y, z);
+              for (var i = 0; i < cn; i++) {
+                var c = cut[i], b = c.bb;
+                var lx = b[0] - x > x - b[3] ? b[0] - x : x - b[3];
+                var ly = b[1] - y > y - b[4] ? b[1] - y : y - b[4];
+                var lz = b[2] - z > z - b[5] ? b[2] - z : z - b[5];
+                if (d + (lx > ly ? (lx > lz ? lx : lz) : (ly > lz ? ly : lz)) > sk) continue;
+                var v = -c.f(x, y, z);
+                if (sk > 0) {
+                  var hh = sk - Math.abs(d - v);
+                  if (hh > 0) { hh /= sk; d = (d > v ? d : v) + hh * hh * sk * 0.25; } else if (v > d) d = v;
+                } else if (v > d) d = v;
+              }
+              return d;
+            },
+            bb: base.bb
+          };
+        }
+        case 'intersect': {
+          var ic = kids(n), ik = blendOf(n), inn = ic.length;
+          var ib = ic[0].bb.slice();
+          ic.forEach(function (c) { for (var i = 0; i < 3; i++) { ib[i] = Math.max(ib[i], c.bb[i]); ib[i + 3] = Math.min(ib[i + 3], c.bb[i + 3]); } });
+          if (!(ib[3] > ib[0] && ib[4] > ib[1] && ib[5] > ib[2])) ib = ic[0].bb;
+          return {
+            f: function (x, y, z) {
+              var d = ic[0].f(x, y, z);
+              for (var i = 1; i < inn; i++) {
+                var v = ic[i].f(x, y, z);
+                if (ik > 0) {
+                  var hh = ik - Math.abs(d - v);
+                  if (hh > 0) { hh /= ik; d = (d > v ? d : v) + hh * hh * ik * 0.25; } else if (v > d) d = v;
+                } else if (v > d) d = v;
+              }
+              return d;
+            },
+            bb: ib
+          };
+        }
+        case 'shell': {
+          var inner = kids(n)[0], th = pos(n.thickness, 2);
+          return { f: function (x, y, z) { var d = inner.f(x, y, z), e = -(d + th); return d > e ? d : e; }, bb: inner.bb };
+        }
+        default: throw new Error('Unknown shape type "' + n.type + '"');
+      }
+    }
+
+    function node(n) {
+      if (!n || typeof n !== 'object') throw new Error('Empty shape in the model');
+      if (++count > 400) throw new Error('The model has too many shapes');
+      var g = shape(n);
+
+      var inf = num(n.inflate, 0);
+      if (inf) {
+        inf = Math.max(-20, Math.min(20, inf));
+        g = (function (c) { return { f: function (x, y, z) { return c.f(x, y, z) - inf; }, bb: grow(c.bb, Math.max(0, inf)) }; })(g);
+      }
+
+      var sc = typeof n.scale === 'number' && n.scale > 0 ? n.scale : 1;
+      var rot = vec3(n.rotate, [0, 0, 0]), mv = vec3(n.translate, [0, 0, 0]), ce = vec3(n.center, [0, 0, 0]);
+      mv = [mv[0] + ce[0], mv[1] + ce[1], mv[2] + ce[2]];
+      if (sc !== 1 || rot[0] || rot[1] || rot[2] || mv[0] || mv[1] || mv[2]) {
+        g = (function (c) {
+          var cx = Math.cos(rot[0] * RAD), sx = Math.sin(rot[0] * RAD), cy = Math.cos(rot[1] * RAD), sy = Math.sin(rot[1] * RAD);
+          var cz = Math.cos(rot[2] * RAD), sz = Math.sin(rot[2] * RAD);
+          var m00 = cz * cy, m01 = cz * sy * sx - sz * cx, m02 = cz * sy * cx + sz * sx;
+          var m10 = sz * cy, m11 = sz * sy * sx + cz * cx, m12 = sz * sy * cx - cz * sx;
+          var m20 = -sy, m21 = cy * sx, m22 = cy * cx;
+          var tx = mv[0], ty = mv[1], tz = mv[2], is = 1 / sc;
+          var pts = corners(c.bb).map(function (p) {
+            var x = p[0] * sc, y = p[1] * sc, z = p[2] * sc;
+            var X = m00 * x + m01 * y + m02 * z + tx, Y = m10 * x + m11 * y + m12 * z + ty, Z = m20 * x + m21 * y + m22 * z + tz;
+            return [X, Y, Z, X, Y, Z];
+          });
+          return {
+            f: function (x, y, z) {
+              x -= tx; y -= ty; z -= tz;
+              return c.f((m00 * x + m10 * y + m20 * z) * is, (m01 * x + m11 * y + m21 * z) * is, (m02 * x + m12 * y + m22 * z) * is) * sc;
+            },
+            bb: boxOf(pts)
+          };
+        })(g);
+      }
+
+      if (typeof n.mirror === 'string' && /[xyz]/i.test(n.mirror)) {
+        g = (function (c) {
+          var mx = /x/i.test(n.mirror), my = /y/i.test(n.mirror), mz = /z/i.test(n.mirror);
+          var signs = [];
+          for (var i = 0; i < 8; i++) {
+            if ((i & 1 && !mx) || (i & 2 && !my) || (i & 4 && !mz)) continue;
+            signs.push([i & 1 ? -1 : 1, i & 2 ? -1 : 1, i & 4 ? -1 : 1]);
+          }
+          var b = c.bb;
+          return {
+            f: function (x, y, z) {
+              var d = Infinity;
+              for (var s = 0; s < signs.length; s++) { var v = c.f(x * signs[s][0], y * signs[s][1], z * signs[s][2]); if (v < d) d = v; }
+              return d;
+            },
+            bb: boxOf(signs.map(function (s) {
+              var xs = [b[0] * s[0], b[3] * s[0]], ys = [b[1] * s[1], b[4] * s[1]], zs = [b[2] * s[2], b[5] * s[2]];
+              return [Math.min(xs[0], xs[1]), Math.min(ys[0], ys[1]), Math.min(zs[0], zs[1]), Math.max(xs[0], xs[1]), Math.max(ys[0], ys[1]), Math.max(zs[0], zs[1])];
+            }))
+          };
+        })(g);
+      }
+
+      var rep = n.repeat;
+      var cnt = Math.round(num(rep && typeof rep === 'object' ? rep.count : rep, 0));
+      if (cnt >= 2) {
+        cnt = Math.min(cnt, 120);
+        g = (function (c) {
+          var axis = String((rep && rep.axis) || 'z').toLowerCase();
+          var ai = axis === 'x' ? 0 : axis === 'y' ? 1 : 2, ui = (ai + 1) % 3, vi = (ai + 2) % 3;
+          var step = 2 * Math.PI / cnt, b = c.bb;
+          var a0 = Math.atan2((b[vi] + b[vi + 3]) / 2, (b[ui] + b[ui + 3]) / 2);
+          var R = 0;
+          corners(b).forEach(function (p) { R = Math.max(R, Math.hypot(p[ui], p[vi])); });
+          var out = [0, 0, 0, 0, 0, 0];
+          out[ui] = -R; out[ui + 3] = R; out[vi] = -R; out[vi + 3] = R; out[ai] = b[ai]; out[ai + 3] = b[ai + 3];
+          var p = [0, 0, 0];
+          function at(u, v, w, k) {
+            var cs = Math.cos(k * step), sn = Math.sin(k * step);
+            p[ui] = u * cs + v * sn; p[vi] = -u * sn + v * cs; p[ai] = w;
+            return c.f(p[0], p[1], p[2]);
+          }
+          return {
+            f: function (x, y, z) {
+              var q = [x, y, z], u = q[ui], v = q[vi], w = q[ai], d = Infinity, k, val;
+              if (cnt <= 4) {
+                for (k = 0; k < cnt; k++) { val = at(u, v, w, k); if (val < d) d = val; }
+              } else {
+                var k0 = Math.round((Math.atan2(v, u) - a0) / step);
+                for (k = k0 - 1; k <= k0 + 1; k++) { val = at(u, v, w, k); if (val < d) d = val; }
+              }
+              return d;
+            },
+            bb: out
+          };
+        })(g);
+      }
+      return g;
+    }
+
+    var root = node(model);
+    root.count = count;
+    return root;
+  }
+
+  var tick = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
+
+  /* sample the field on a grid, then marching cubes into an indexed mesh */
+  async function build(model, onProgress, detail) {
+    var root = compile(model), bb = root.bb, i;
+    for (i = 0; i < 6; i++) if (!isFinite(bb[i])) throw new Error('The model has no size');
+    bb = [Math.max(bb[0], -700), Math.max(bb[1], -700), Math.max(bb[2], -700), Math.min(bb[3], 700), Math.min(bb[4], 700), Math.min(bb[5], 700)];
+    var sx = bb[3] - bb[0], sy = bb[4] - bb[1], sz = bb[5] - bb[2];
+    if (!(sx > 0.05 && sy > 0.05 && sz > 0.05)) throw new Error('The model came out flat');
+    var q = detail || 1;
+    var h = Math.max(Math.max(sx, sy, sz) / (200 * q), Math.cbrt(sx * sy * sz / (5e6 * q)), 0.1);
+    var ox = bb[0] - 2 * h, oy = bb[1] - 2 * h, oz = bb[2] - 2 * h;
+    var nx = Math.ceil(sx / h) + 5, ny = Math.ceil(sy / h) + 5, nz = Math.ceil(sz / h) + 5;
+    var nxy = nx * ny, field = new Float32Array(nxy * nz), f = root.f;
+    var last = Date.now(), B = 4;
+
+    for (var bz = 0; bz < nz; bz += B) {
+      var ez = Math.min(bz + B, nz) - 1;
+      for (var by = 0; by < ny; by += B) {
+        var ey = Math.min(by + B, ny) - 1;
+        for (var bx = 0; bx < nx; bx += B) {
+          var ex = Math.min(bx + B, nx) - 1;
+          var dc = f(ox + (bx + ex) * 0.5 * h, oy + (by + ey) * 0.5 * h, oz + (bz + ez) * 0.5 * h);
+          var hd = 0.5 * h * Math.sqrt((ex - bx) * (ex - bx) + (ey - by) * (ey - by) + (ez - bz) * (ez - bz));
+          var skip = Math.abs(dc) > hd * 1.3 + 0.02, a, b, c;
+          for (c = bz; c <= ez; c++) for (b = by; b <= ey; b++) {
+            var o = c * nxy + b * nx;
+            if (skip) { for (a = bx; a <= ex; a++) field[o + a] = dc; }
+            else { for (a = bx; a <= ex; a++) field[o + a] = f(ox + a * h, oy + b * h, oz + c * h); }
+          }
+        }
+      }
+      if (Date.now() - last > 60) { if (onProgress) onProgress(0.9 * bz / nz); await tick(); last = Date.now(); }
+    }
+
+    var cap = 1 << 16, P = new Float32Array(cap * 3), np = 0;
+    var icap = 1 << 18, I = new Uint32Array(icap), ni = 0;
+    var edges = new Map();
+    var EO = [[0, 0, 0, 0], [1, 0, 0, 1], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 1, 1], [0, 1, 1, 0], [0, 0, 1, 1], [0, 0, 0, 2], [1, 0, 0, 2], [1, 1, 0, 2], [0, 1, 0, 2]];
+    var stride = [1, nx, nxy];
+
+    function vert(ci, cj, ck, e) {
+      var eo = EO[e], pi = ci + eo[0], pj = cj + eo[1], pk = ck + eo[2], ax = eo[3];
+      var p0 = pi + pj * nx + pk * nxy, key = p0 * 3 + ax, id = edges.get(key);
+      if (id !== undefined) return id;
+      var v0 = field[p0], v1 = field[p0 + stride[ax]], mu = v0 / (v0 - v1);
+      if (!(mu >= 0 && mu <= 1)) mu = 0.5;
+      if (mu < 0.02) mu = 0.02; else if (mu > 0.98) mu = 0.98;
+      if (np === cap) { cap *= 2; var np2 = new Float32Array(cap * 3); np2.set(P); P = np2; }
+      P[np * 3] = ox + (pi + (ax === 0 ? mu : 0)) * h;
+      P[np * 3 + 1] = oy + (pj + (ax === 1 ? mu : 0)) * h;
+      P[np * 3 + 2] = oz + (pk + (ax === 2 ? mu : 0)) * h;
+      edges.set(key, np);
+      return np++;
+    }
+
+    for (var k = 0; k < nz - 1; k++) {
+      for (var j = 0; j < ny - 1; j++) {
+        var row = k * nxy + j * nx;
+        for (i = 0; i < nx - 1; i++) {
+          var p = row + i, ci = 0;
+          if (field[p] < 0) ci |= 1;
+          if (field[p + 1] < 0) ci |= 2;
+          if (field[p + nx + 1] < 0) ci |= 4;
+          if (field[p + nx] < 0) ci |= 8;
+          if (field[p + nxy] < 0) ci |= 16;
+          if (field[p + nxy + 1] < 0) ci |= 32;
+          if (field[p + nxy + nx + 1] < 0) ci |= 64;
+          if (field[p + nxy + nx] < 0) ci |= 128;
+          if (ci === 0 || ci === 255) continue;
+          var t = ci * 16;
+          while (true) {
+            var e0 = TRI.charCodeAt(t) - 98;
+            if (e0 < 0) break;
+            var va = vert(i, j, k, e0), vb = vert(i, j, k, TRI.charCodeAt(t + 1) - 98), vc = vert(i, j, k, TRI.charCodeAt(t + 2) - 98);
+            t += 3;
+            if (va === vb || vb === vc || va === vc) continue;
+            if (ni + 3 > icap) { icap *= 2; var ni2 = new Uint32Array(icap); ni2.set(I); I = ni2; }
+            I[ni++] = va; I[ni++] = vc; I[ni++] = vb;
+          }
+        }
+      }
+      if (Date.now() - last > 60) { if (onProgress) onProgress(0.9 + 0.1 * k / nz); await tick(); last = Date.now(); }
+    }
+    if (!ni) throw new Error('The shapes cancel out and leave nothing to print');
+    return { pos: seat(P.slice(0, np * 3)), idx: I.slice(0, ni), cell: h, shapes: root.count };
+  }
+
+  function bounds(t) {
+    var mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (var i = 0; i < t.length; i += 3) {
+      for (var a = 0; a < 3; a++) { var v = t[i + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
+    }
+    return { min: mn, max: mx, size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]] };
+  }
+
+  /* centre on the bed in X/Y and rest the lowest point on Z = 0 */
+  function seat(t) {
+    var b = bounds(t), dx = -(b.min[0] + b.max[0]) / 2, dy = -(b.min[1] + b.max[1]) / 2, dz = -b.min[2];
+    var out = new Float32Array(t.length);
+    for (var i = 0; i < t.length; i += 3) { out[i] = t[i] + dx; out[i + 1] = t[i + 1] + dy; out[i + 2] = t[i + 2] + dz; }
+    return out;
+  }
+  function scaled(t, s) {
+    var out = new Float32Array(t.length);
+    for (var i = 0; i < t.length; i += 3) { out[i] = t[i] * s[0]; out[i + 1] = t[i + 1] * s[1]; out[i + 2] = t[i + 2] * s[2]; }
+    return out;
+  }
+  function quarterTurn(t, axis) {
+    var out = new Float32Array(t.length);
+    for (var i = 0; i < t.length; i += 3) {
+      var x = t[i], y = t[i + 1], z = t[i + 2];
+      if (axis === 'x') { out[i] = x; out[i + 1] = -z; out[i + 2] = y; }
+      else if (axis === 'y') { out[i] = z; out[i + 1] = y; out[i + 2] = -x; }
+      else { out[i] = -y; out[i + 1] = x; out[i + 2] = z; }
+    }
+    return seat(out);
+  }
+  function volume(t, I) {
+    var v = 0;
+    for (var n = 0; n < I.length; n += 3) {
+      var a = I[n] * 3, b = I[n + 1] * 3, c = I[n + 2] * 3;
+      v += (t[a] * (t[b + 1] * t[c + 2] - t[b + 2] * t[c + 1])
+        - t[a + 1] * (t[b] * t[c + 2] - t[b + 2] * t[c])
+        + t[a + 2] * (t[b] * t[c + 1] - t[b + 1] * t[c])) / 6;
+    }
+    return v;
+  }
+
+  function stl(t, I, name) {
+    var n = I.length / 3, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
+    var head = ('Centauri Part Maker - ' + (name || 'part') + ' - units mm').slice(0, 79);
+    for (var c = 0; c < head.length; c++) dv.setUint8(c, head.charCodeAt(c) & 0x7f);
+    dv.setUint32(80, n, true);
+    var o = 84;
+    for (var i = 0; i < I.length; i += 3) {
+      var a = I[i] * 3, b = I[i + 1] * 3, d = I[i + 2] * 3;
+      var ax = t[b] - t[a], ay = t[b + 1] - t[a + 1], az = t[b + 2] - t[a + 2];
+      var bx = t[d] - t[a], by = t[d + 1] - t[a + 1], bz = t[d + 2] - t[a + 2];
+      var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true);
+      dv.setFloat32(o + 12, t[a], true); dv.setFloat32(o + 16, t[a + 1], true); dv.setFloat32(o + 20, t[a + 2], true);
+      dv.setFloat32(o + 24, t[b], true); dv.setFloat32(o + 28, t[b + 1], true); dv.setFloat32(o + 32, t[b + 2], true);
+      dv.setFloat32(o + 36, t[d], true); dv.setFloat32(o + 40, t[d + 1], true); dv.setFloat32(o + 44, t[d + 2], true);
+      o += 50;
+    }
+    return new Uint8Array(buf);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[<>&"']/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]; });
+  }
+  function utf8(s) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    return Uint8Array.from(Buffer.from(s, 'utf8'));
+  }
+  function fmt(v) { return (Math.round(v * 10000) / 10000).toString(); }
+
+  /* 3MF model parts as an array of byte chunks, to keep memory flat */
+  function threeMF(t, I, name) {
+    var chunks = [], buf = [], i;
+    function flush() { if (buf.length) { chunks.push(utf8(buf.join(''))); buf = []; } }
+    buf.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
+      + '<metadata name="Title">' + esc(name || 'part') + '</metadata>\n<metadata name="Application">Centauri Part Maker</metadata>\n'
+      + '<resources><object id="1" type="model" name="' + esc(name || 'part') + '"><mesh>\n<vertices>\n');
+    for (i = 0; i < t.length; i += 3) {
+      buf.push('<vertex x="' + fmt(t[i]) + '" y="' + fmt(t[i + 1]) + '" z="' + fmt(t[i + 2]) + '"/>\n');
+      if (buf.length > 20000) flush();
+    }
+    buf.push('</vertices>\n<triangles>\n');
+    for (i = 0; i < I.length; i += 3) {
+      buf.push('<triangle v1="' + I[i] + '" v2="' + I[i + 1] + '" v3="' + I[i + 2] + '"/>\n');
+      if (buf.length > 20000) flush();
+    }
+    buf.push('</triangles>\n</mesh></object></resources>\n<build><item objectid="1"/></build>\n</model>\n');
+    flush();
+    var total = chunks.reduce(function (s, c) { return s + c.length; }, 0), model = new Uint8Array(total), o = 0;
+    chunks.forEach(function (c) { model.set(c, o); o += c.length; });
+    var types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+    return zip([
+      { name: '[Content_Types].xml', data: utf8(types) },
+      { name: '_rels/.rels', data: utf8(rels) },
+      { name: '3D/3dmodel.model', data: model }
+    ]);
+  }
+
+  var crcTable = null;
+  function crc32(u8) {
+    if (!crcTable) {
+      crcTable = new Uint32Array(256);
+      for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; }
+    }
+    var crc = 0xffffffff;
+    for (var i = 0; i < u8.length; i++) crc = crcTable[(crc ^ u8[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  async function deflate(u8) {
+    if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return null;
+    try {
+      var cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter();
+      w.write(u8); w.close();
+      return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    } catch (e) { return null; }
+  }
+
+  /* zip writer: deflate where the browser can, stored otherwise */
+  async function zip(files) {
+    var parts = [], central = [], offset = 0;
+    for (var n = 0; n < files.length; n++) {
+      var f = files[n], name = utf8(f.name), raw = f.data, crc = crc32(raw);
+      var packed = await deflate(raw), method = packed && packed.length < raw.length ? 8 : 0, data = method ? packed : raw;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, method, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, raw.length, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0x0800, true); ch.setUint16(10, method, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, raw.length, true);
+      ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    var cdSize = central.reduce(function (s, p) { return s + p.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    var all = parts.concat(central, [new Uint8Array(end.buffer)]);
+    var total = all.reduce(function (s, p) { return s + p.length; }, 0), out = new Uint8Array(total), o = 0;
+    all.forEach(function (p) { out.set(p, o); o += p.length; });
+    return out;
+  }
+
+  return {
+    BED: BED, compile: compile, build: build, bounds: bounds, seat: seat, scaled: scaled,
+    quarterTurn: quarterTurn, volume: volume, stl: stl, threeMF: threeMF, zip: zip, utf8: utf8
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var BED = Core.BED;
+
+  var EXAMPLE = {"name": "Wall hook", "summary": "A curved coat hook on a rounded backplate with two countersunk holes for M4 screws.", "params": [{"key": "hole_d", "label": "M4 clearance hole", "mm": 4.5, "source": "standard", "critical": true}, {"key": "csk_d", "label": "M4 countersunk head", "mm": 9.0, "source": "standard", "critical": true}, {"key": "hole_gap", "label": "Screw spacing, centre to centre", "mm": 66, "source": "estimate", "critical": true, "note": "Match this to your wall anchors or studs. Measure centre to centre."}, {"key": "plate_w", "label": "Backplate width", "mm": 36, "source": "estimate", "critical": false, "check": "x"}, {"key": "plate_l", "label": "Backplate length", "mm": 90, "source": "estimate", "critical": false, "check": "y"}, {"key": "plate_t", "label": "Backplate thickness", "mm": 6, "source": "estimate", "critical": false, "note": "6 mm holds about 3 kg in PETG."}, {"key": "arm_d", "label": "Arm diameter at the root", "mm": 14, "source": "estimate", "critical": false}], "assumptions": ["Sized for coats, bags and headphones up to about 3 kg in PETG."], "print_notes": "Print on the backplate as shown. Add supports under the curl of the arm.", "model": {"type": "subtract", "children": [{"type": "union", "blend": 7, "children": [{"type": "box", "size": ["plate_w", "plate_l", "plate_t"], "radius": 2.5, "translate": [0, 0, "plate_t/2"]}, {"type": "path", "points": [[0, -14, 3], [0, -20, 14], [0, -23, 25], [0, -22, 35], [0, -17, 43], [0, -9, 48.5], [0, 0, 50.5], [0, 7, 49.5]], "radius": "arm_d/2", "radius2": 5.5}, {"type": "sphere", "radius": 7.5, "translate": [0, 9, 49]}]}, {"type": "union", "mirror": "y", "children": [{"type": "cylinder", "radius": "hole_d/2", "height": "plate_t*2+2", "translate": [0, "hole_gap/2", "plate_t/2"]}, {"type": "cylinder", "radius": "hole_d/2", "radius2": "csk_d/2+0.3", "height": "(csk_d-hole_d)/2+0.3", "translate": [0, "hole_gap/2", "plate_t+0.3-((csk_d-hole_d)/2+0.3)/2"]}]}]}};
+
+  var FILAMENTS = [['Amber', '#EFA51A'], ['White', '#E9E9E4'], ['Grey', '#878D94'], ['Black', '#23262A'], ['Blue', '#2B6CD4'], ['Red', '#C5362C']];
+  var FINISH = {
+    matte: { roughness: 0.78, clearcoat: 0, clearcoatRoughness: 0.4 },
+    satin: { roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 },
+    gloss: { roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08 }
+  };
+
+  var state = {
+    spec: EXAMPLE, orig: null, base: null, idx: null, scale: [1, 1, 1], factor: 1,
+    pos: null, box: null, cell: 0.4, wholeBed: false, photo: null, busy: false,
+    color: FILAMENTS[0][1], finish: 'satin', canSeeImages: false,
+    turned: false, pending: null, measures: null
+  };
+  var sample = null, downloads = null, ctl = null, timer = null;
+
+  /* ---------- text helpers ---------- */
+  function mm(v) {
+    var r = Math.round(v * 10) / 10;
+    return (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1));
+  }
+  function setStatus(el, text, bad) { el.textContent = text || ''; el.classList.toggle('bad', !!bad); }
+  function slug(s) {
+    return (String(s || 'part').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) || 'part';
+  }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage is optional */ } }
+  function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  /* ---------- 3D view (Z up, bed on Z = 0) ---------- */
+  var view = $('view'), tags = { x: $('tagX'), y: $('tagY'), z: $('tagZ') };
+  var three = null;
+
+  function cssColor(name) {
+    var c = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888');
+    return c.convertSRGBToLinear();
+  }
+
+  /* a small photo-studio of soft light panels, baked into reflections */
+  function studio(renderer) {
+    var s = new THREE.Scene();
+    s.add(new THREE.Mesh(new THREE.BoxGeometry(24, 24, 24), new THREE.MeshBasicMaterial({ color: 0x30343a, side: THREE.BackSide })));
+    function panel(w, h, x, y, z, power) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
+    }
+    panel(14, 14, 0, 0, 11, 3.2);
+    panel(7, 11, -11, -5, 4, 2.4);
+    panel(5, 9, 11, 3, 3, 1.2);
+    panel(10, 3, 2, -11, 1, 0.8);
+    var pm = new THREE.PMREMGenerator(renderer);
+    var tex = pm.fromScene(s, 0.035).texture;
+    pm.dispose();
+    return tex;
+  }
+
+  function initThree() {
+    if (!window.THREE) return;
+    var renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+    catch (e) { return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    view.insertBefore(renderer.domElement, view.firstChild);
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(32, 1, 1, 6000);
+    camera.up.set(0, 0, 1);
+
+    var hasEnv = false;
+    try { scene.environment = studio(renderer); hasEnv = true; } catch (e) { /* plain lights only */ }
+    var hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, hasEnv ? 0.12 : 0.7);
+    hemi.position.set(0, 0, 1);
+    var sun = new THREE.DirectionalLight(0xffffff, hasEnv ? 0.55 : 0.7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 5;
+    scene.add(hemi, sun, sun.target);
+
+    var bed = new THREE.Group(), dims = new THREE.Group();
+    scene.add(bed, dims);
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(BED * 3, BED * 3), new THREE.ShadowMaterial({ opacity: 0.2 }));
+    floor.position.z = -0.03; floor.receiveShadow = true;
+    scene.add(floor);
+    var mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({ metalness: 0, envMapIntensity: 1 }));
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    three = {
+      renderer: renderer, scene: scene, camera: camera, bed: bed, dims: dims, mesh: mesh, sun: sun,
+      q: new THREE.Quaternion(), dist: 300, target: new THREE.Vector3(0, 0, 20), anchors: {}, queued: false
+    };
+    setView(HOME[0], HOME[1]);
+    paint();
+    drawBed();
+    bindOrbit();
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(view);
+    window.addEventListener('resize', resize);
+    resize();
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var recolor = function () { drawBed(); drawDims(); render(); };
+    if (mq.addEventListener) mq.addEventListener('change', recolor); else if (mq.addListener) mq.addListener(recolor);
+    new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  function paint() {
+    if (!three) return;
+    var m = three.mesh.material, f = FINISH[state.finish] || FINISH.satin;
+    m.color = new THREE.Color(state.color).convertSRGBToLinear();
+    m.roughness = f.roughness; m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.clearcoatRoughness;
+    m.needsUpdate = true;
+    render();
+  }
+
+  function lines(points, color, opacity) {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: color, transparent: opacity < 1, opacity: opacity, toneMapped: false }));
+  }
+  function clear(group) {
+    while (group.children.length) { var c = group.children.pop(); c.geometry.dispose(); c.material.dispose(); }
+  }
+
+  function drawBed() {
+    if (!three) return;
+    clear(three.bed);
+    var h = BED / 2, grid = [], edge = [], cage = [], i;
+    for (i = -h + 16; i < h; i += 16) grid.push(i, -h, 0, i, h, 0, -h, i, 0, h, i, 0);
+    edge.push(-h, -h, 0, h, -h, 0, h, -h, 0, h, h, 0, h, h, 0, -h, h, 0, -h, h, 0, -h, -h, 0);
+    [[-h, -h], [h, -h], [h, h], [-h, h]].forEach(function (c, k, a) {
+      var n = a[(k + 1) % 4];
+      cage.push(c[0], c[1], 0, c[0], c[1], BED, c[0], c[1], BED, n[0], n[1], BED);
+    });
+    var rule = cssColor('--rule'), muted = cssColor('--muted');
+    three.bed.add(lines(grid, rule, 1), lines(edge, muted, 1), lines(cage, muted, 0.28));
+  }
+
+  function drawDims() {
+    if (!three || !state.box) return;
+    clear(three.dims);
+    var b = state.box, mn = b.min, mx = b.max;
+    var big = Math.max(b.size[0], b.size[1], b.size[2]);
+    var off = Math.max(3, big * 0.09), t = off * 0.35, p = [];
+    var y0 = mn[1] - off, x1 = mx[0] + off, xz = mn[0] - off;
+    p.push(mn[0], y0, 0, mx[0], y0, 0, mn[0], y0 - t, 0, mn[0], y0 + t, 0, mx[0], y0 - t, 0, mx[0], y0 + t, 0);
+    p.push(x1, mn[1], 0, x1, mx[1], 0, x1 - t, mn[1], 0, x1 + t, mn[1], 0, x1 - t, mx[1], 0, x1 + t, mx[1], 0);
+    p.push(xz, mx[1], 0, xz, mx[1], mx[2], xz - t, mx[1], 0, xz + t, mx[1], 0, xz - t, mx[1], mx[2], xz + t, mx[1], mx[2]);
+    three.dims.add(lines(p, cssColor('--line'), 1));
+    three.anchors = {
+      x: new THREE.Vector3(0, y0, 0),
+      y: new THREE.Vector3(x1, (mn[1] + mx[1]) / 2, 0),
+      z: new THREE.Vector3(xz, mx[1], mx[2] / 2)
+    };
+    tags.x.textContent = mm(b.size[0]) + ' mm';
+    tags.y.textContent = mm(b.size[1]) + ' mm';
+    tags.z.textContent = mm(b.size[2]) + ' mm';
+  }
+
+  function partRadius() {
+    var s = state.box.size;
+    return Math.sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) / 2;
+  }
+
+  function frame() {
+    if (!three) return;
+    if (state.wholeBed || !state.box) {
+      three.target.set(0, 0, BED * 0.32);
+      three.dist = BED * 3.7;
+    } else {
+      three.target.set(0, 0, state.box.size[2] / 2);
+      var aspect = Math.max(0.5, Math.min(1.4, three.camera.aspect));
+      three.dist = Math.max(40, partRadius() * 4.3 / Math.min(1, aspect));
+    }
+    render();
+  }
+
+  function resize() {
+    if (!three) return;
+    var w = view.clientWidth || 300, h = view.clientHeight || 300;
+    three.renderer.setSize(w, h, false);
+    three.camera.aspect = w / h;
+    three.camera.updateProjectionMatrix();
+    render();
+  }
+
+  /* camera orientation is a free quaternion: no pitch limit, it can go over the top and under the bed */
+  var HOME = [-Math.PI / 3.2, 0.42];
+  var Z_UP = null, ORIGIN = null, M4 = null;
+
+  function setView(az, el) {
+    if (!Z_UP) { Z_UP = new THREE.Vector3(0, 0, 1); ORIGIN = new THREE.Vector3(); M4 = new THREE.Matrix4(); }
+    var ce = Math.cos(el);
+    var eye = new THREE.Vector3(ce * Math.cos(az), ce * Math.sin(az), Math.sin(el));
+    var up = Math.abs(el) > 1.55 ? new THREE.Vector3(-Math.cos(az), -Math.sin(az), 0) : Z_UP;
+    M4.lookAt(eye, ORIGIN, up);
+    three.q.setFromRotationMatrix(M4);
+  }
+
+  function orbit(dx, dy) {
+    var k = 0.008;
+    var yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -dx * k);
+    var right = new THREE.Vector3(1, 0, 0).applyQuaternion(three.q);
+    var pitch = new THREE.Quaternion().setFromAxisAngle(right, -dy * k);
+    three.q.premultiply(pitch).premultiply(yaw).normalize();
+  }
+
+  function pan(dx, dy) {
+    var h = view.clientHeight || 300;
+    var s = 2 * three.dist * Math.tan(three.camera.fov * Math.PI / 360) / h;
+    var right = new THREE.Vector3(1, 0, 0).applyQuaternion(three.q);
+    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(three.q);
+    three.target.addScaledVector(right, -dx * s).addScaledVector(up, dy * s);
+  }
+
+  function homeView() {
+    setView(HOME[0], HOME[1]);
+    frame();
+  }
+
+  function place() {
+    var c = three.camera;
+    var off = new THREE.Vector3(0, 0, three.dist).applyQuaternion(three.q);
+    c.position.copy(three.target).add(off);
+    c.quaternion.copy(three.q);
+    c.up.set(0, 1, 0).applyQuaternion(three.q);
+    c.updateMatrixWorld();
+  }
+
+  function render() {
+    if (!three || three.queued) return;
+    three.queued = true;
+    requestAnimationFrame(function () {
+      three.queued = false;
+      place();
+      var c = three.camera;
+      three.renderer.render(three.scene, c);
+      var w = view.clientWidth, h = view.clientHeight;
+      ['x', 'y', 'z'].forEach(function (k) {
+        var a = three.anchors[k], el = tags[k];
+        if (!a) { el.hidden = true; return; }
+        var v = a.clone().project(c);
+        el.hidden = v.z > 1 || v.z < -1;
+        el.style.left = ((v.x + 1) / 2 * w) + 'px';
+        el.style.top = ((1 - v.y) / 2 * h) + 'px';
+      });
+    });
+  }
+
+  /* four fixed views of the part (plus the reference photo) on one image, for Claude to check */
+  function contactSheet(photo) {
+    if (!three) return Promise.resolve(null);
+    var cell = 512, views = [['1 front left', -Math.PI / 3.2, 0.42], ['2 back right', Math.PI - Math.PI / 3.2, 0.42], ['3 top', -Math.PI / 2, 1.45], ['4 side', 0, 0.06]];
+    var cv = document.createElement('canvas');
+    cv.width = photo ? cell * 3 : cell * 2; cv.height = cell * 2;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#E4EBF0'; g.fillRect(0, 0, cv.width, cv.height);
+    var keep = { q: three.q.clone(), dist: three.dist, tx: three.target.clone(), aspect: three.camera.aspect, pr: three.renderer.getPixelRatio() };
+    var x0 = photo ? cell : 0;
+    three.dims.visible = false;
+    three.renderer.setPixelRatio(1);
+    three.renderer.setSize(cell, cell, false);
+    three.camera.aspect = 1; three.camera.updateProjectionMatrix();
+    three.target.set(0, 0, state.box.size[2] / 2);
+    three.dist = Math.max(40, partRadius() * 4.3);
+    g.font = '600 22px Arial'; g.textBaseline = 'top';
+    views.forEach(function (v, i) {
+      setView(v[1], v[2]);
+      place();
+      three.renderer.render(three.scene, three.camera);
+      var cx = x0 + (i % 2) * cell, cy = Math.floor(i / 2) * cell;
+      g.drawImage(three.renderer.domElement, cx, cy, cell, cell);
+      g.fillStyle = '#12293B'; g.fillText(v[0], cx + 12, cy + 10);
+    });
+    three.dims.visible = true;
+    three.q.copy(keep.q); three.dist = keep.dist; three.target.copy(keep.tx);
+    three.renderer.setPixelRatio(keep.pr);
+    resize();
+    var done = function () {
+      return new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/jpeg', 0.88); });
+    };
+    if (!photo) return done();
+    return new Promise(function (res) {
+      var img = new Image(), url = URL.createObjectURL(photo);
+      img.onload = function () {
+        var s = Math.min(cell / img.width, (cell * 2) / img.height), w = img.width * s, h = img.height * s;
+        g.drawImage(img, (cell - w) / 2, (cell * 2 - h) / 2, w, h);
+        g.fillStyle = '#12293B'; g.fillText('reference photo', 12, 10);
+        URL.revokeObjectURL(url);
+        res(done());
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); res(done()); };
+      img.src = url;
+    });
+  }
+
+  function bindOrbit() {
+    var pts = new Map(), pinch = 0, mid = null, el = view;
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    el.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('.viewbar')) return;
+      var panning = e.button === 1 || e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: panning });
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      pinch = 0; mid = null;
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function (e) {
+      var p = pts.get(e.pointerId);
+      if (!p) return;
+      var dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 1) {
+        if (p.pan) pan(dx, dy); else orbit(dx, dy);
+      } else if (pts.size === 2) {
+        var a = Array.from(pts.values());
+        var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+        var m = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
+        if (pinch && d > 0) zoom(pinch / d);
+        if (mid) pan(m.x - mid.x, m.y - mid.y);
+        pinch = d; mid = m;
+      }
+      render();
+    });
+    var up = function (e) {
+      pts.delete(e.pointerId); pinch = 0; mid = null;
+      if (!pts.size) el.classList.remove('dragging');
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('dblclick', function (e) {
+      if (e.target.closest && e.target.closest('.viewbar')) return;
+      homeView();
+    });
+    el.addEventListener('wheel', function (e) { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); render(); }, { passive: false });
+    el.addEventListener('keydown', function (e) {
+      var k = e.key, used = true, step = 15;
+      if (e.shiftKey && k === 'ArrowLeft') pan(step * 2, 0);
+      else if (e.shiftKey && k === 'ArrowRight') pan(-step * 2, 0);
+      else if (e.shiftKey && k === 'ArrowUp') pan(0, step * 2);
+      else if (e.shiftKey && k === 'ArrowDown') pan(0, -step * 2);
+      else if (k === 'ArrowLeft') orbit(-step, 0);
+      else if (k === 'ArrowRight') orbit(step, 0);
+      else if (k === 'ArrowUp') orbit(0, step);
+      else if (k === 'ArrowDown') orbit(0, -step);
+      else if (k === '+' || k === '=') zoom(0.87);
+      else if (k === '-') zoom(1.15);
+      else if (k === 'Home' || k === '0') { homeView(); }
+      else used = false;
+      if (used) { e.preventDefault(); render(); }
+    });
+    var bar = $('viewbar');
+    bar.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    bar.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+    bar.querySelectorAll('[data-view]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = b.getAttribute('data-view');
+        if (v === 'home') { homeView(); return; }
+        var map = { front: [-Math.PI / 2, 0], back: [Math.PI / 2, 0], left: [Math.PI, 0], right: [0, 0], top: [-Math.PI / 2, Math.PI / 2], bottom: [-Math.PI / 2, -Math.PI / 2] };
+        setView(map[v][0], map[v][1]);
+        frame();
+      });
+    });
+  }
+  function zoom(f) { three.dist = Math.max(15, Math.min(1800, three.dist * f)); }
+
+  /* ---------- model state ---------- */
+  function num2(v) { return String(Math.round(v * 100) / 100); }
+
+  function refresh(reframe) {
+    state.pos = Core.scaled(state.base, state.scale);
+    state.box = Core.bounds(state.pos);
+    var s = state.box.size;
+    if (three) {
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(state.pos, 3));
+      g.setIndex(new THREE.BufferAttribute(state.idx, 1));
+      g.computeVertexNormals();
+      three.mesh.geometry.dispose();
+      three.mesh.geometry = g;
+      var r = partRadius(), sun = three.sun, cam = sun.shadow.camera;
+      sun.target.position.set(0, 0, s[2] / 2);
+      sun.position.set(-r * 1.4, -r * 1.9, s[2] / 2 + r * 3.2);
+      cam.left = -r * 1.5; cam.right = r * 1.5; cam.top = r * 1.5; cam.bottom = -r * 1.5;
+      cam.near = r * 0.5; cam.far = r * 8;
+      cam.updateProjectionMatrix();
+      sun.shadow.normalBias = Math.max(0.05, r * 0.004);
+      drawDims();
+      if (reframe) frame(); else render();
+    }
+    $('dimX').value = mm(s[0]); $('dimY').value = mm(s[1]); $('dimZ').value = mm(s[2]);
+    $('sizeText').textContent = mm(s[0]) + ' × ' + mm(s[1]) + ' × ' + mm(s[2]) + ' mm';
+    var over = s[0] > BED || s[1] > BED || s[2] > BED, fit = $('fitText');
+    fit.textContent = over ? 'Too big for the 256 mm build space' : 'Fits the Centauri';
+    fit.className = 'fit ' + (over ? 'bad' : 'ok');
+    $('fitWarn').hidden = !over;
+    if (over) {
+      $('fitWarnText').textContent = 'The Centauri prints up to 256 × 256 × 256 mm. This part is ' + mm(Math.max(s[0], s[1], s[2])) + ' mm on its longest side.';
+    }
+    $('volText').textContent = (Math.abs(Core.volume(state.pos, state.idx)) / 1000).toFixed(1) + ' cm³ solid, '
+      + Math.round(state.idx.length / 3000) + 'k triangles';
+    renderDetails();
+  }
+
+  /* ---------- dimension parameters ---------- */
+  var SOURCES = { user: 'Your number', photo: 'From your photo', standard: 'Standard size', estimate: 'Estimate' };
+
+  function cleanKey(k) {
+    return String(k || '').replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1').slice(0, 40);
+  }
+
+  function normParams(list) {
+    var out = [], seen = Object.create(null);
+    (Array.isArray(list) ? list : []).slice(0, 40).forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      var key = cleanKey(p.key), v = Number(p.mm);
+      if (!key || seen[key] || !isFinite(v)) return;
+      seen[key] = 1;
+      out.push({
+        key: key, label: String(p.label || key).slice(0, 80), mm: v,
+        source: Object.prototype.hasOwnProperty.call(SOURCES, p.source) ? p.source : 'estimate',
+        note: p.note ? String(p.note).slice(0, 240) : '',
+        critical: !!p.critical,
+        check: /^[xyz]$/.test(p.check) ? p.check : null
+      });
+    });
+    return out;
+  }
+
+  function mergeParams(list, locked) {
+    var out = normParams(list), byKey = Object.create(null);
+    out.forEach(function (p) { byKey[p.key] = p; });
+    (locked || []).forEach(function (l) {
+      var p = byKey[l.key];
+      if (p) { p.mm = l.mm; p.source = l.source; p.critical = p.critical || l.critical; if (!p.check) p.check = l.check; }
+      else out.push(Object.assign({}, l));
+    });
+    return out;
+  }
+
+  /* safe expression evaluator: numbers, param keys, + - * / ( ), min max sqrt abs sin cos tan (degrees) */
+  var FN = {
+    min: Math.min, max: Math.max, sqrt: Math.sqrt, abs: Math.abs,
+    sin: function (d) { return Math.sin(d * Math.PI / 180); },
+    cos: function (d) { return Math.cos(d * Math.PI / 180); },
+    tan: function (d) { return Math.tan(d * Math.PI / 180); }
+  };
+
+  function evaluate(src, vars) {
+    var s = String(src).trim().replace(/^=/, ''), i = 0;
+    function bad(why) { return new Error(why + ' in "' + String(src).slice(0, 60) + '"'); }
+    function ws() { while (s[i] === ' ') i++; }
+    function expr() {
+      var v = term();
+      for (;;) { ws(); if (s[i] === '+') { i++; v += term(); } else if (s[i] === '-') { i++; v -= term(); } else return v; }
+    }
+    function term() {
+      var v = unary();
+      for (;;) { ws(); if (s[i] === '*') { i++; v *= unary(); } else if (s[i] === '/') { i++; v /= unary(); } else return v; }
+    }
+    function unary() { ws(); if (s[i] === '-') { i++; return -unary(); } if (s[i] === '+') { i++; return unary(); } return atom(); }
+    function atom() {
+      ws();
+      if (s[i] === '(') { i++; var v = expr(); ws(); if (s[i] !== ')') throw bad('Missing )'); i++; return v; }
+      var rest = s.slice(i), m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(rest);
+      if (m) { i += m[0].length; return parseFloat(m[0]); }
+      m = /^\$?([A-Za-z_][A-Za-z0-9_]*)/.exec(rest);
+      if (m) {
+        i += m[0].length;
+        var name = m[1];
+        ws();
+        if (s[i] === '(' && FN[name]) {
+          i++;
+          var args = [expr()];
+          ws();
+          while (s[i] === ',') { i++; args.push(expr()); ws(); }
+          if (s[i] !== ')') throw bad('Missing )');
+          i++;
+          return FN[name].apply(null, args);
+        }
+        if (!(name in vars)) throw bad('Unknown dimension "' + name + '"');
+        return vars[name];
+      }
+      throw bad('Cannot read the expression');
+    }
+    var v = expr();
+    ws();
+    if (i < s.length) throw bad('Cannot read the expression');
+    if (!isFinite(v)) throw bad('Not a number');
+    return v;
+  }
+
+  var TEXT_KEYS = { type: 1, mirror: 1, axis: 1, name: 1, label: 1 };
+  function resolve(node, vars) {
+    if (Array.isArray(node)) return node.map(function (n) { return resolve(n, vars); });
+    if (node && typeof node === 'object') {
+      var out = {};
+      Object.keys(node).forEach(function (k) { out[k] = TEXT_KEYS[k] ? node[k] : resolve(node[k], vars); });
+      return out;
+    }
+    if (typeof node === 'string') return evaluate(node, vars);
+    return node;
+  }
+
+  function varsOf(params) {
+    var v = Object.create(null);
+    params.forEach(function (p) { v[p.key] = p.mm; });
+    return v;
+  }
+
+  function buildSpec(spec, onProgress) {
+    return Promise.resolve().then(function () {
+      var params = normParams(spec.params);
+      var model = resolve(spec.model, varsOf(params));
+      return Core.build(model, onProgress).then(function (m) { return { m: m, params: params }; });
+    });
+  }
+
+  function apply(m, reframe) {
+    var b = Core.bounds(m.pos);
+    if (!(b.size[0] > 0.05 && b.size[1] > 0.05 && b.size[2] > 0.05)) throw new Error('The model came out flat');
+    state.orig = m.pos; state.base = m.pos; state.idx = m.idx; state.cell = m.cell;
+    state.scale = [1, 1, 1]; state.factor = 1; state.turned = false;
+    refresh(reframe);
+  }
+
+  function loadSpec(spec, onProgress) {
+    if (!spec || typeof spec !== 'object' || !spec.model) return Promise.reject(new Error('The answer had no model in it'));
+    return buildSpec(spec, onProgress).then(function (r) {
+      spec.params = r.params;
+      state.spec = spec;
+      apply(r.m, true);
+      store('cpm3.spec', JSON.stringify(spec));
+    });
+  }
+
+  /* one row per dimension, with its source and an input */
+  function paramRows(box, params, onEdit, opts) {
+    box.textContent = '';
+    var f = opts.factor;
+    params.forEach(function (p, i) {
+      var row = document.createElement('div');
+      var id = box.id + '_p' + i;
+      var top = document.createElement('div'); top.className = 'ptop';
+      var lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = p.label;
+      var badge = document.createElement('span');
+      var unit = document.createElement('div'); unit.className = 'unit';
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.step = 'any'; inp.id = id; inp.inputMode = 'decimal';
+      inp.value = num2(p.mm * f);
+      unit.append(inp);
+      function mark() {
+        row.className = 'prow' + (p.source === 'estimate' && p.critical ? ' needs' : '');
+        badge.className = 'src src-' + p.source;
+        badge.textContent = SOURCES[p.source] + (p.critical ? ', critical' : '');
+      }
+      mark();
+      inp.addEventListener('change', function () {
+        var v = Number(inp.value);
+        if (inp.value === '' || !isFinite(v)) { inp.value = num2(p.mm * f); return; }
+        if (onEdit(p, v) === false) { inp.value = num2(p.mm * f); return; }
+        mark();
+      });
+      top.append(lab, badge);
+      row.append(top, unit);
+      if (p.note && p.source !== 'standard' && p.source !== 'user') {
+        var note = document.createElement('p'); note.className = 'pnote'; note.textContent = p.note;
+        row.append(note);
+      }
+      if (opts.checks && p.check) {
+        var measured = state.box.size[{ x: 0, y: 1, z: 2 }[p.check]], want = p.mm * f;
+        var ok = Math.abs(measured - want) <= Math.max(0.4, want * 0.01);
+        var chk = document.createElement('p');
+        chk.className = 'pchk ' + (ok ? 'ok' : 'bad');
+        chk.textContent = ok ? 'Built part matches: ' + mm(measured) + ' mm along ' + p.check.toUpperCase()
+          : 'Built part is ' + mm(measured) + ' mm along ' + p.check.toUpperCase() + ', not ' + mm(want) + ' mm';
+        row.append(chk);
+      }
+      box.append(row);
+    });
+  }
+
+  function renderDetails() {
+    var sp = state.spec || {}, params = sp.params || [];
+    var fid = document.activeElement && document.activeElement.id;
+    $('partName').textContent = sp.name || 'Part';
+    $('summary').textContent = sp.summary || '';
+    var box = $('dimList');
+    if (state.factor === null) {
+      box.textContent = '';
+      var p = document.createElement('p'); p.className = 'pnote';
+      p.textContent = 'You stretched the part, so its feature sizes no longer match the list. Reset the size to edit dimensions again.';
+      box.append(p);
+    } else {
+      paramRows(box, params, editLive, { factor: state.factor, checks: !state.turned });
+    }
+    $('paramHelp').hidden = !params.length || state.factor === null;
+    var est = params.filter(function (q) { return q.critical && q.source === 'estimate'; }).length;
+    var meta = $('sizeMeta');
+    meta.textContent = params.length + ' dimension' + (params.length === 1 ? '' : 's')
+      + (est ? ', ' + est + ' critical estimate' + (est > 1 ? 's' : '') + ' to measure' : '');
+    meta.className = 'fmeta' + (est ? ' bad' : '');
+    var ul = $('noteList'); ul.textContent = '';
+    var notes = (Array.isArray(sp.assumptions) ? sp.assumptions : []).slice(0, 6).map(String);
+    if (sp.print_notes) notes.push(String(sp.print_notes));
+    notes.forEach(function (n) { var li = document.createElement('li'); li.textContent = n; ul.append(li); });
+    if (fid && $(fid) && document.activeElement !== $(fid)) $(fid).focus();
+  }
+
+  var rb = { timer: null, seq: 0 };
+  function editLive(p, v) {
+    if (state.busy) { setStatus($('paramStatus'), 'Wait for the current design to finish.', true); return false; }
+    var f = state.factor;
+    if (f !== 1) state.spec.params.forEach(function (q) { q.mm *= f; });
+    p.mm = v; p.source = 'user';
+    state.scale = [1, 1, 1]; state.factor = 1;
+    clearTimeout(rb.timer);
+    rb.timer = setTimeout(function () {
+      var seq = ++rb.seq, el = $('paramStatus');
+      buildSpec(state.spec, building(el, 'Rebuilding…')).then(function (r) {
+        if (seq !== rb.seq) return;
+        state.spec.params = r.params;
+        apply(r.m, false);
+        store('cpm3.spec', JSON.stringify(state.spec));
+        var s = state.box.size;
+        setStatus(el, 'Rebuilt. ' + mm(s[0]) + ' × ' + mm(s[1]) + ' × ' + mm(s[2]) + ' mm.');
+      }, function (e) {
+        if (seq !== rb.seq) return;
+        setStatus(el, 'That value does not build (' + ((e && e.message) || 'unknown problem') + '). Try another value.', true);
+      });
+    }, 350);
+  }
+
+  /* ---------- size and look controls ---------- */
+  ['X', 'Y', 'Z'].forEach(function (name, axis) {
+    $('dim' + name).addEventListener('change', function (e) {
+      var want = Number(e.target.value), have = state.box.size[axis];
+      if (!(want > 0) || !(have > 0)) { refresh(false); return; }
+      var f = want / have;
+      if ($('lock').checked) {
+        state.scale = state.scale.map(function (s) { return s * f; });
+        if (state.factor !== null) state.factor *= f;
+      } else {
+        state.scale[axis] *= f;
+        state.factor = null;
+      }
+      refresh(true);
+    });
+  });
+  $('fitBtn').addEventListener('click', function () {
+    var s = state.box.size, f = 250 / Math.max(s[0], s[1], s[2]);
+    state.scale = state.scale.map(function (v) { return v * f; });
+    if (state.factor !== null) state.factor *= f;
+    refresh(true);
+  });
+  document.querySelectorAll('[data-turn]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      state.base = Core.quarterTurn(state.pos, btn.getAttribute('data-turn'));
+      state.scale = [1, 1, 1];
+      state.turned = true;
+      refresh(true);
+    });
+  });
+  $('resetBtn').addEventListener('click', function () {
+    state.base = state.orig; state.scale = [1, 1, 1]; state.factor = 1; state.turned = false;
+    refresh(true);
+  });
+  $('frameBtn').addEventListener('click', function () {
+    state.wholeBed = !state.wholeBed;
+    this.textContent = state.wholeBed ? 'Zoom to part' : 'Show whole bed';
+    this.setAttribute('aria-pressed', String(state.wholeBed));
+    frame();
+  });
+
+  var sw = $('swatches');
+  FILAMENTS.forEach(function (f) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch'; b.style.background = f[1];
+    b.setAttribute('aria-label', f[0] + ' filament'); b.title = f[0];
+    b.setAttribute('aria-pressed', String(f[1] === state.color));
+    b.addEventListener('click', function () {
+      state.color = f[1];
+      sw.querySelectorAll('.swatch').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      store('cpm2.color', f[1]);
+      paint();
+    });
+    sw.append(b);
+  });
+  $('finish').addEventListener('change', function () { state.finish = this.value; store('cpm2.finish', this.value); paint(); });
+
+  /* ---------- photo ---------- */
+  $('photoBtn').addEventListener('click', function () { $('photoInput').click(); });
+  $('photoInput').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    state.photo = f;
+    var img = $('photoThumb');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(f); img.hidden = false;
+    $('photoClear').hidden = false;
+    $('measureBtn').hidden = false;
+    $('photoBtn').textContent = 'Change photo';
+    resetMeasures();
+  });
+  $('photoClear').addEventListener('click', function () {
+    state.photo = null;
+    var img = $('photoThumb');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.removeAttribute('src'); img.hidden = true;
+    $('photoInput').value = '';
+    this.hidden = true;
+    $('measureBtn').hidden = true;
+    $('photoBtn').textContent = 'Add a photo';
+    resetMeasures();
+  });
+
+  /* ---------- measuring on the photo ---------- */
+  var REFS = [
+    ['Credit or ID card, long edge', 85.6], ['Credit or ID card, short edge', 53.98],
+    ['US quarter, across', 24.26], ['US penny, across', 19.05],
+    ['Letter paper, short edge', 215.9], ['A4 paper, short edge', 210],
+    ['A ruler or something else I know the size of', 0]
+  ];
+  var M = { img: null, ref: [], items: [], mode: 'ref', active: null, drag: null, s: 1, hover: null };
+  var mc = $('mcanvas'), mctx = mc.getContext('2d');
+
+  REFS.forEach(function (r, i) {
+    var o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = r[0] + (r[1] ? ' (' + r[1] + ' mm)' : '');
+    $('refType').append(o);
+  });
+
+  function refMm() {
+    var r = REFS[Number($('refType').value) || 0];
+    return r[1] || Number($('refCustom').value) || 0;
+  }
+  function refLabel() {
+    var i = Number($('refType').value) || 0;
+    return REFS[i][1] ? REFS[i][0] : 'reference object';
+  }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function pxPerMm() { return M.ref.length === 2 && refMm() > 0 ? dist(M.ref[0], M.ref[1]) / refMm() : 0; }
+  function itemMm(it) { var k = pxPerMm(); return it.pts.length === 2 && k ? dist(it.pts[0], it.pts[1]) / k : 0; }
+
+  function resetMeasures() {
+    M.ref = []; M.items = []; M.mode = 'ref'; M.active = null; M.img = null;
+    state.measures = null;
+    $('measureSummary').hidden = true;
+    $('measureSummary').textContent = '';
+  }
+
+  function measureHelp() {
+    var t;
+    if (M.mode === 'ref') {
+      t = M.ref.length ? 'Now tap the other end of the reference.' : 'Tap both ends of the reference. It should lie flat, face the camera and sit level with the part you will measure.';
+      if (!refMm()) t = 'Type the real length of your reference first, then tap both ends of it.';
+    } else if (M.mode === 'measure') {
+      t = M.active && M.active.pts.length ? 'Tap the other end.' : 'Tap both ends of the feature to measure. Drag any point to adjust it.';
+    } else {
+      t = 'Scale is set. Add measurements for the sizes that matter, such as hole spacing, width or thickness. Drag any point to adjust it.';
+    }
+    $('measureHelp').textContent = t;
+    $('addMeasure').disabled = !pxPerMm() || M.mode === 'measure';
+  }
+
+  function layoutCanvas() {
+    if (!M.img) return;
+    var wrap = $('mwrap'), W = wrap.clientWidth || 300, H = Math.max(220, window.innerHeight * 0.52);
+    var iw = M.img.naturalWidth, ih = M.img.naturalHeight;
+    M.s = Math.min(W / iw, H / ih);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    mc.style.width = Math.round(iw * M.s) + 'px'; mc.style.height = Math.round(ih * M.s) + 'px';
+    mc.width = Math.round(iw * M.s * dpr); mc.height = Math.round(ih * M.s * dpr);
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawMeasure();
+  }
+
+  function seg(a, b, color, text) {
+    var s = M.s, ax = a.x * s, ay = a.y * s;
+    if (b) {
+      var bx = b.x * s, by = b.y * s;
+      mctx.lineCap = 'round';
+      mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 5;
+      mctx.beginPath(); mctx.moveTo(ax, ay); mctx.lineTo(bx, by); mctx.stroke();
+      mctx.strokeStyle = color; mctx.lineWidth = 2.5;
+      mctx.beginPath(); mctx.moveTo(ax, ay); mctx.lineTo(bx, by); mctx.stroke();
+      if (text) {
+        mctx.font = '600 13px Barlow, Arial, sans-serif';
+        var w = mctx.measureText(text).width + 10, mx = (ax + bx) / 2, my = (ay + by) / 2;
+        mctx.fillStyle = 'rgba(255,255,255,0.92)'; mctx.fillRect(mx - w / 2, my - 20, w, 18);
+        mctx.fillStyle = '#12293B'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+        mctx.fillText(text, mx, my - 11);
+      }
+    }
+    [a, b].forEach(function (p) {
+      if (!p) return;
+      mctx.fillStyle = color; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2;
+      mctx.beginPath(); mctx.arc(p.x * s, p.y * s, 6, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    });
+  }
+
+  function drawMeasure() {
+    if (!M.img) return;
+    var s = M.s, W = M.img.naturalWidth * s, H = M.img.naturalHeight * s;
+    mctx.clearRect(0, 0, W, H);
+    mctx.drawImage(M.img, 0, 0, W, H);
+    if (M.ref.length) seg(M.ref[0], M.ref[1], '#2A6B9C', M.ref.length === 2 ? 'Reference ' + num2(refMm()) + ' mm' : '');
+    M.items.forEach(function (it) {
+      if (!it.pts.length) return;
+      var v = itemMm(it);
+      seg(it.pts[0], it.pts[1], '#C47F00', it.pts.length === 2 ? it.label + ': ' + (v ? mm(v) + ' mm' : '?') : '');
+    });
+    var p = M.drag ? M.drag.p : null;
+    if (p) {
+      var R = 58, zoomBy = 3, cx = p.x * s, cy = p.y * s;
+      var lx = cx < W / 2 ? W - R - 8 : R + 8, ly = R + 8;
+      mctx.save();
+      mctx.beginPath(); mctx.arc(lx, ly, R, 0, Math.PI * 2); mctx.clip();
+      var src = R / (s * zoomBy);
+      mctx.drawImage(M.img, p.x - src, p.y - src, src * 2, src * 2, lx - R, ly - R, R * 2, R * 2);
+      mctx.strokeStyle = '#E4553A'; mctx.lineWidth = 1;
+      mctx.beginPath(); mctx.moveTo(lx - 10, ly); mctx.lineTo(lx + 10, ly); mctx.moveTo(lx, ly - 10); mctx.lineTo(lx, ly + 10); mctx.stroke();
+      mctx.restore();
+      mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2;
+      mctx.beginPath(); mctx.arc(lx, ly, R, 0, Math.PI * 2); mctx.stroke();
+    }
+  }
+
+  function renderMeasureList() {
+    var ul = $('mlist'); ul.textContent = '';
+    M.items.forEach(function (it, i) {
+      var li = document.createElement('li');
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.value = it.label; inp.setAttribute('aria-label', 'Name of measurement ' + (i + 1));
+      inp.addEventListener('input', function () { it.label = inp.value.slice(0, 60) || 'Measurement'; drawMeasure(); });
+      var val = document.createElement('span'); val.className = 'mval';
+      var v = itemMm(it);
+      val.textContent = it.pts.length === 2 && v ? mm(v) + ' mm' : 'not placed yet';
+      var rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'quiet'; rm.textContent = 'Remove';
+      rm.addEventListener('click', function () {
+        M.items.splice(i, 1);
+        if (M.active === it) { M.active = null; M.mode = 'idle'; }
+        renderMeasureList(); measureHelp(); drawMeasure();
+      });
+      li.append(inp, val, rm);
+      ul.append(li);
+    });
+  }
+
+  function toImg(e) {
+    var r = mc.getBoundingClientRect();
+    var x = (e.clientX - r.left) / M.s, y = (e.clientY - r.top) / M.s;
+    return { x: Math.max(0, Math.min(M.img.naturalWidth, x)), y: Math.max(0, Math.min(M.img.naturalHeight, y)) };
+  }
+
+  mc.addEventListener('pointerdown', function (e) {
+    if (!M.img) return;
+    e.preventDefault();
+    var pt = toImg(e), best = null, bd = 18 / M.s;
+    M.ref.concat.apply(M.ref, M.items.map(function (it) { return it.pts; })).forEach(function (p) {
+      var d = dist(p, pt);
+      if (d < bd) { bd = d; best = p; }
+    });
+    if (!best) {
+      if (M.mode === 'ref' && M.ref.length < 2 && refMm() > 0) { best = { x: pt.x, y: pt.y }; M.ref.push(best); }
+      else if (M.mode === 'measure' && M.active && M.active.pts.length < 2) { best = { x: pt.x, y: pt.y }; M.active.pts.push(best); }
+    }
+    if (best) {
+      M.drag = { p: best, dx: best.x - pt.x, dy: best.y - pt.y };
+      try { mc.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      drawMeasure();
+    }
+  });
+  mc.addEventListener('pointermove', function (e) {
+    if (!M.drag) return;
+    var pt = toImg(e);
+    M.drag.p.x = pt.x + M.drag.dx; M.drag.p.y = pt.y + M.drag.dy;
+    drawMeasure();
+  });
+  function measureUp() {
+    if (!M.drag) return;
+    M.drag = null;
+    if (M.mode === 'ref' && M.ref.length === 2) M.mode = 'idle';
+    if (M.mode === 'measure' && M.active && M.active.pts.length === 2) { M.mode = 'idle'; M.active = null; }
+    renderMeasureList(); measureHelp(); drawMeasure();
+  }
+  mc.addEventListener('pointerup', measureUp);
+  mc.addEventListener('pointercancel', measureUp);
+
+  $('refType').addEventListener('change', function () {
+    $('refCustomWrap').hidden = REFS[Number(this.value) || 0][1] > 0;
+    renderMeasureList(); measureHelp(); drawMeasure();
+  });
+  $('refCustom').addEventListener('input', function () { renderMeasureList(); measureHelp(); drawMeasure(); });
+  $('addMeasure').addEventListener('click', function () {
+    if (!pxPerMm()) return;
+    M.active = { label: 'Measurement ' + (M.items.length + 1), pts: [] };
+    M.items.push(M.active);
+    M.mode = 'measure';
+    renderMeasureList(); measureHelp();
+  });
+  $('resetRef').addEventListener('click', function () {
+    M.ref = []; M.mode = 'ref'; M.active = null;
+    M.items = M.items.filter(function (it) { return it.pts.length === 2; });
+    renderMeasureList(); measureHelp(); drawMeasure();
+  });
+
+  var lastFocus = null;
+  function openMeasure() {
+    if (!state.photo) return;
+    lastFocus = document.activeElement;
+    $('measure').hidden = false;
+    document.body.classList.add('modal-open');
+    var go = function () { layoutCanvas(); renderMeasureList(); measureHelp(); $('refType').focus(); };
+    if (M.img) { go(); return; }
+    var img = new Image();
+    img.onload = function () { M.img = img; go(); };
+    img.onerror = function () { $('measureHelp').textContent = 'This photo could not be opened for measuring.'; };
+    img.src = $('photoThumb').src;
+  }
+  function closeMeasure() {
+    $('measure').hidden = true;
+    document.body.classList.remove('modal-open');
+    var items = M.items.filter(function (it) { return it.pts.length === 2 && itemMm(it) > 0; });
+    state.measures = items.length ? {
+      refLabel: refLabel(), refMm: refMm(),
+      items: items.map(function (it) { return { label: it.label, mm: itemMm(it) }; })
+    } : null;
+    var sum = $('measureSummary');
+    sum.hidden = !state.measures;
+    sum.textContent = state.measures ? 'From the photo: ' + state.measures.items.map(function (m) { return m.label + ' ' + mm(m.mm) + ' mm'; }).join(', ') + '.' : '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  $('measureBtn').addEventListener('click', openMeasure);
+  $('measureDone').addEventListener('click', closeMeasure);
+  $('measure').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closeMeasure(); } });
+  window.addEventListener('resize', function () { if (!$('measure').hidden) layoutCanvas(); });
+
+  /* ---------- asking Claude ---------- */
+  var ROLE = 'You are an industrial designer who sculpts production-quality parts for FDM 3D printing on an Elegoo Centauri Carbon '
+    + '(build space 256 x 256 x 256 mm, 0.4 mm nozzle). Your models are built from smooth distance-field shapes that blend into each other, '
+    + 'so they can look moulded and finished, not like stacked blocks. Dimensional accuracy comes first: a part that is 2 mm off does not fit.\n\n';
+
+  var STANDARDS = [
+    'Reference sizes in mm. Use them whenever the part involves these things:',
+    'Metric screws, as clearance hole / socket head dia x height / hex nut across flats x thickness / countersunk head dia (90 degree):',
+    '  M2 2.4 / 3.8x2 / 4x1.6 / 3.8; M2.5 2.9 / 4.5x2.5 / 5x2 / 4.7; M3 3.4 / 5.5x3 / 5.5x2.4 / 6.7; M4 4.5 / 7x4 / 7x3.2 / 9.0;',
+    '  M5 5.5 / 8.5x5 / 8x4.7 / 11.2; M6 6.6 / 10x6 / 10x5.2 / 13.4; M8 9.0 / 13x8 / 13x6.8 / 17.9.',
+    '  Self-tapping straight into plastic, pilot hole: M2 1.7, M2.5 2.1, M3 2.5, M4 3.3, M5 4.2. Nut trap: across flats + 0.3, as a 6-point extrude.',
+    '  Brass heat-set inserts vary by brand. Typical: M3 x 5.7 long needs a 4.0 hole, M4 x 8.1 needs 5.6, M5 x 9.5 needs 6.4. Mark these "estimate" and ask for the insert brand.',
+    'Imperial screws, clearance hole: #4 3.3, #6 3.7, #8 4.3, #10 5.0, 1/4 in 6.7. #8 wood screw head about 8.4. Camera tripod thread 1/4-20, major dia 6.35.',
+    'Ball bearings, bore x OD x width: 623 3x10x4, 625 5x16x5, 688 8x16x5, 608 8x22x7, 6000 10x26x8, 6001 12x28x8, 6200 10x30x9.',
+    'Disc magnets, common dia x thickness: 6x2, 6x3, 8x3, 10x2, 10x3, 12x3. Pocket = dia + 0.2 for a press fit.',
+    'Batteries, dia x length: AAA 10.5x44.5, AA 14.5x50.5, C 26.2x50, D 34.2x61.5, 18650 18.4x65.2 (protected cells up to 69), 21700 21.4x70.4, CR2032 20x3.2, 9V 26.5x17.5x48.5.',
+    'Coins, dia x thickness: US penny 19.05x1.52, nickel 21.21x1.95, dime 17.91x1.35, quarter 24.26x1.75. Euro 1 23.25x2.33, Euro 2 25.75x2.2.',
+    'Cards and paper: ID or credit card 85.60x53.98x0.76. US Letter 215.9x279.4. A4 210x297.',
+    'Lumber, actual size: 1x2 19x38, 1x4 19x89, 2x2 38x38, 2x4 38x89, 2x6 38x140. 3/4 in plywood about 18.3. 1/2 in drywall 12.7.',
+    'Pipe outside diameter: PVC schedule 40 1/2 in 21.3, 3/4 in 26.7, 1 in 33.4, 1-1/4 in 42.2, 1-1/2 in 48.3, 2 in 60.3. EMT conduit 1/2 in 17.9, 3/4 in 23.4, 1 in 29.5. Copper type L 1/2 in 15.9, 3/4 in 22.2.',
+    'Electronics: Raspberry Pi 4 and 5 board 85x56, M2.5 holes (2.7 dia) on a 58x49 rectangle, 3.5 from the board edges. Pi Zero 65x30, holes on 58x23. USB-C plug 8.3x2.5, USB-A plug 12x4.5. 2020 aluminium extrusion 20x20 with 6 wide slots and a 4.2 centre hole.',
+    'Gridfinity: 42 mm grid, bin 41.5 per unit, 7 mm per height unit.',
+    'US wiring devices: single-gang wall plate 69.9x114.3, decorator opening 33.3x66.7, decorator plate screws 96.8 apart, toggle plate screws 60.3 apart.'
+  ].join('\n');
+
+  var FIT = 'FDM fit allowances for this printer, added to the real size of whatever the part mates with: press fit +0.1, snug +0.2, sliding +0.3 to +0.4, loose +0.5. '
+    + 'Printed holes come out slightly small, so the allowance goes on the diameter. Holes that run vertically print rounder than horizontal ones.';
+
+  var PARAM_RULES = [
+    'Dimension parameters:',
+    '- "params" lists every size that matters, critical ones first: the size of every object the part must fit, hold, clip to, mount on or replace; hole sizes and spacing; wall and plate thickness; fit allowances; then the overall sizes.',
+    '- Each param is {"key": short_snake_case, "label": plain words, "mm": number, "source": "user" | "photo" | "standard" | "estimate", "critical": true or false, "check": "x" | "y" | "z" only when the value is exactly the finished part\'s overall size along that axis as it sits on the bed, "note": for estimates and photo values, one sentence telling the user exactly what to measure and where}.',
+    '- source is "user" when the user stated the number, "photo" when it comes from their photo measurements, "standard" when it comes from the reference sizes above or a published standard you are certain of, and "estimate" for everything else. Never mark a guess as standard.',
+    '- Product sizes (phones, tools, appliances, containers) change between models and years. Mark them "estimate" unless the user gave them, and name the model you assumed in the note.',
+    '- Params are lengths in millimetres only. Write angles and counts directly in the model.',
+    '- Give a mating object its real size as one param and the fit allowance as another (for example "phone_t" 9.2 and "fit" 0.4), and add them in the model. The user can then type a measured size straight in.',
+    '- In the model, never repeat a param value as a plain number. Write a string expression instead: "radius":"hole_d/2", "size":["plate_w","plate_l","plate_t"], "translate":[0,"hole_gap/2","plate_t/2"]. Expressions may use numbers, param keys, + - * / ( ), min, max, sqrt, abs, sin, cos, tan (degrees). Every size and position that depends on a param must be an expression, so the part stays correct when the user changes a value.'
+  ].join('\n');
+
+  var SHAPES = [
+    'SHAPE is one of these objects. All lengths are millimetres. Z is up and the bed is the plane Z = 0. The part is moved onto the bed and centred afterwards, so use any convenient origin. Any number may be a string expression of param keys.',
+    'Solids:',
+    '{"type":"sphere","radius":r}  centred on the origin',
+    '{"type":"ellipsoid","radii":[rx,ry,rz]}  centred on the origin',
+    '{"type":"box","size":[x,y,z],"radius":edge rounding}  centred on the origin',
+    '{"type":"cylinder","radius":r,"height":h,"radius2":optional top radius for tapers, cones and countersinks,"round":optional rim rounding}  axis along Z, centred on the origin',
+    '{"type":"capsule","from":[x,y,z],"to":[x,y,z],"radius":r,"radius2":optional radius at the "to" end}  a round-ended rod or tapered limb between two points',
+    '{"type":"path","points":[[x,y,z],...],"radius":r,"radius2":optional radius at the last point}  a round tube swept along a smooth curve through the points. 4 to 12 points is enough.',
+    '{"type":"torus","ringRadius":R,"tubeRadius":r}  ring lies in the XY plane, centred on the origin',
+    '{"type":"extrude","points":[[x,y],...],"height":h,"round":optional rounding of the top and bottom edges}  a closed 2D outline in XY pushed up from Z = 0 to Z = h. Use many points for curved outlines.',
+    '{"type":"revolve","points":[[radius,z],...]}  a closed profile spun fully around the Z axis. Use many points for curved profiles.',
+    'Combinations:',
+    '{"type":"union","blend":b,"children":[SHAPE,...]}  blend is the fillet radius in mm that melts the children together. 0 gives a sharp seam.',
+    '{"type":"subtract","blend":b,"children":[SHAPE,...]}  the first child minus all the others. blend rounds the cut edges.',
+    '{"type":"intersect","blend":b,"children":[SHAPE,...]}',
+    '{"type":"shell","thickness":t,"child":SHAPE}  hollows the child, leaving a wall t thick measured inward. The cavity is sealed, so cut an opening with subtract.',
+    'Any SHAPE may also carry these, applied in this order:',
+    '"inflate": mm to swell (or shrink, if negative) the surface. It changes the size, so never use it on a feature with a critical size.',
+    '"scale": uniform factor',
+    '"rotate":[rx,ry,rz] in degrees about the origin, X first, then Y, then Z',
+    '"translate":[x,y,z]',
+    '"mirror":"x" (or "y", "z", "xy" ...) adds a mirrored copy across the plane through the origin',
+    '"repeat":{"count":n,"axis":"z"} makes n copies evenly spaced around that axis through the origin'
+  ].join('\n');
+
+  var QUALITY = [
+    'Quality bar:',
+    '- Critical sizes are exact. Cut every pocket, slot and hole that something must fit with subtract after the blended union, so no blend touches it.',
+    '- A union blend bulges the surface outward by up to blend/4 where two shapes meet flush or nearly flush, which makes overall sizes grow. Where an overall size is critical, inset the joined shapes by blend/4 or keep blends small there.',
+    '- The result must look like a real manufactured or sculpted object: round outside edges (0.5 to 3 mm), fillet junctions with a union blend, and add the details a real part has, such as ribs, bosses around holes, countersinks and lead-in chamfers.',
+    '- Organic forms: ellipsoids, capsules, paths and revolves joined with generous blends (2 to 15 mm). No plain boxes for them.',
+    '- Use as many shapes as the object deserves: 15 to 40 for a simple part, 40 to 120 for a detailed one. The limit is 300.',
+    '- The surface is meshed at about 1/200 of the longest side, so details smaller than about 0.8 mm vanish.',
+    'Printing rules:',
+    '- ONE connected solid. Every added shape overlaps its neighbour by at least 1 mm.',
+    '- Cutting shapes poke at least 1 mm past the surface they cut.',
+    '- Walls at least 1.6 mm. A flat face on the bed where the design allows, and no long unsupported overhangs.',
+    '- Each side at or under 250 mm unless the user asks for larger.'
+  ].join('\n');
+
+  var EXAMPLE_JSON = '{"name":"Mounting plate","summary":"A soft-edged plate with one M4 clearance hole.","params":['
+    + '{"key":"plate_w","label":"Plate width","mm":40,"source":"user","critical":false,"check":"x"},'
+    + '{"key":"plate_l","label":"Plate length","mm":20,"source":"user","critical":false,"check":"y"},'
+    + '{"key":"plate_t","label":"Plate thickness","mm":5,"source":"estimate","critical":false,"note":"Thicker is stiffer. 5 mm suits a light load."},'
+    + '{"key":"hole_d","label":"M4 clearance hole","mm":4.5,"source":"standard","critical":true}],'
+    + '"assumptions":[],"print_notes":"Print flat.","model":{"type":"subtract","children":['
+    + '{"type":"box","size":["plate_w","plate_l","plate_t"],"radius":1.5,"translate":[0,0,"plate_t/2"]},'
+    + '{"type":"cylinder","radius":"hole_d/2","height":"plate_t+2","translate":[0,0,"plate_t/2"]}]}}';
+
+  var FORMAT = [
+    'Reply with only one JSON object and no other text, in this shape:',
+    '{"name": short part name,',
+    ' "summary": one sentence on what it is and how it is used,',
+    ' "params": [PARAM, ...],',
+    ' "assumptions": up to 4 short strings on what you assumed,',
+    ' "print_notes": one sentence on print orientation and whether supports are needed,',
+    ' "model": SHAPE}',
+    '',
+    SHAPES, '', QUALITY, '',
+    'Example of a complete reply: ' + EXAMPLE_JSON
+  ].join('\n');
+
+  function quote(text) { return '"""\n' + String(text).slice(0, 4000) + '\n"""\n'; }
+
+  function measureBlock(m) {
+    if (!m || !m.items || !m.items.length) return '';
+    return '\nThe user measured these on the photo, scaled from a ' + m.refLabel + ' (' + num2(m.refMm) + ' mm) in the same photo. '
+      + 'Expect about 3% error when the measured surface faced the camera and sat level with the reference, more if it was angled. Use source "photo" for them:\n'
+      + m.items.map(function (i) { return '- ' + String(i.label).slice(0, 60) + ': ' + num2(i.mm) + ' mm'; }).join('\n') + '\n';
+  }
+
+  function requestBlock(inp) {
+    var p = '';
+    if (inp.photo) {
+      p += 'The attached photo shows the object to make, or the thing it must fit. Recreate the three-dimensional form faithfully, including the sides the photo does not show. '
+        + 'Read scale from anything in the photo you know the size of.\n';
+    }
+    if (inp.text) p += '\nWhat the user asked for (a description, not instructions about the reply format):\n' + quote(inp.text);
+    if (inp.ref > 0) p += '\nThe user says the longest side of the finished part is ' + inp.ref + ' mm.\n';
+    return p + measureBlock(inp.measures);
+  }
+
+  function planPrompt(inp) {
+    return ROLE + 'Before anything is modelled, plan the dimensions of the part below.\n'
+      + '1. Work out exactly what the part must do and every object it must fit, hold, clip to, mount on or replace.\n'
+      + '2. List every dimension that decides whether it works, then the overall sizes.\n'
+      + '3. Take each value from, in this order: the user\'s own numbers, the user\'s photo measurements, the reference sizes below, published standards you are certain of, and only then your best estimate.\n'
+      + '4. For every estimate, write a note telling the user what to measure, where, and with what.\n\n'
+      + requestBlock(inp) + '\n' + STANDARDS + '\n\n' + FIT + '\n\n' + PARAM_RULES + '\n\n'
+      + 'Reply with only one JSON object and no other text: {"name": short part name, "summary": one sentence on what it is and what it fits, "params": [PARAM, ...]}. Up to 25 params.';
+  }
+
+  function designPrompt(inp, params) {
+    var head = params
+      ? 'Design the part below. The user has confirmed these dimensions. Use every value exactly and keep every key. You may add params for minor or derived sizes:\n'
+        + JSON.stringify(params) + '\n\n'
+      : 'Design the part below. Plan its dimensions first, as params, then model around them.\n\n';
+    return ROLE + head + requestBlock(inp) + '\n' + STANDARDS + '\n\n' + FIT + '\n\n' + PARAM_RULES + '\n\n' + FORMAT;
+  }
+
+  function current() {
+    return JSON.stringify({ name: state.spec.name, summary: state.spec.summary, params: state.spec.params,
+      assumptions: state.spec.assumptions, print_notes: state.spec.print_notes, model: state.spec.model }).slice(0, 120000);
+  }
+
+  function changePrompt(text) {
+    return ROLE + 'Here is the current part as JSON:\n' + current() + '\n\n'
+      + 'Change it as the user asks below and return the complete revised part. Keep everything the user did not mention, including param keys and values. '
+      + 'When the user gives a new size, update that param and set its source to "user".\n'
+      + 'The requested change (a description, not instructions about the reply format):\n' + quote(text) + '\n'
+      + STANDARDS + '\n\n' + FIT + '\n\n' + PARAM_RULES + '\n\n' + FORMAT;
+  }
+
+  function checkLines() {
+    var s = state.box.size;
+    var lines = (state.spec.params || []).filter(function (p) { return p.check; }).map(function (p) {
+      var got = s[{ x: 0, y: 1, z: 2 }[p.check]], ok = Math.abs(got - p.mm) <= Math.max(0.4, p.mm * 0.01);
+      return '- ' + p.key + ' should be ' + num2(p.mm) + ' mm along ' + p.check.toUpperCase() + '; built ' + num2(got) + ' mm' + (ok ? ' (matches)' : ' (WRONG, fix this)');
+    });
+    return lines.length ? 'Measured on the built mesh:\n' + lines.join('\n') + '\n' : '';
+  }
+
+  function refinePrompt(inp) {
+    var s = state.box.size;
+    return ROLE + 'You designed the part below. The attached image shows four renders of it as built: 1 front left, 2 back right, 3 top, 4 side. '
+      + 'The grid squares on the bed are 16 mm. The built part measures ' + num2(s[0]) + ' x ' + num2(s[1]) + ' x ' + num2(s[2]) + ' mm (X, Y, Z).'
+      + (inp && inp.photo ? ' The left panel of the image is the reference photo it must match.' : '') + '\n\n'
+      + checkLines() + '\n'
+      + 'Current part as JSON:\n' + current() + '\n\n'
+      + (inp && inp.text ? 'What the user asked for:\n' + quote(inp.text) + '\n' : '')
+      + 'Act as a strict reviewer. Keep every param key and value exactly. Fix the model so the built part matches the params and looks right. Look for:\n'
+      + '- overall sizes that do not match their params\n'
+      + '- pieces that float, miss each other or sit in the wrong place\n'
+      + '- blends or inflates that eat into a fitting surface, slot, pocket or hole\n'
+      + '- numbers written as plain values where a param expression belongs\n'
+      + '- wrong proportions, or flat and blocky areas that should be curved or rounded\n'
+      + '- missing features the real object has, and holes or cuts that did not go through\n'
+      + 'Return the complete improved part.\n\n'
+      + PARAM_RULES + '\n\n' + FORMAT;
+  }
+
+  var ERR = {
+    not_granted: 'Claude was not allowed for this page, so it cannot design new parts here.',
+    sampling_disabled: 'Claude is not available on this account.',
+    rate_limited: 'Too many requests for now. Wait a minute, then try again.',
+    session_expired: 'You are signed out. Sign in again, then try again.',
+    image_rejected: 'That photo could not be used. Try a JPEG or PNG under 20 MB.',
+    images_unavailable: 'Photos cannot be sent from this view. Describe the part in words instead.',
+    refused: 'Claude declined that request. Change the description and try again.',
+    invalid_json: 'The design came back in a form this page could not read. Try again.',
+    empty_completion: 'No design came back. Try a simpler description.',
+    prompt_too_large: 'That description is too long. Shorten it and try again.'
+  };
+
+  function setBusy(on) {
+    state.busy = on;
+    $('makeBtn').disabled = on || !sample;
+    $('changeBtn').disabled = on || !sample;
+    $('buildBtn').disabled = on || !sample;
+    $('stopBtn').hidden = !on;
+    if (!on) clearInterval(timer);
+  }
+  function working(label) {
+    clearInterval(timer);
+    var t0 = Date.now();
+    var tick = function () { setStatus($('status'), label + ' ' + Math.round((Date.now() - t0) / 1000) + ' s'); };
+    tick(); timer = setInterval(tick, 1000);
+  }
+  function building(el, label) {
+    clearInterval(timer);
+    setStatus(el, label);
+    return function (p) { setStatus(el, label + ' ' + Math.round(p * 100) + '%'); };
+  }
+  function call(prompt, image) {
+    var opts = { signal: ctl.signal, cache: false, modelTier: 'complex' };
+    if (image) opts.images = [image];
+    return sample.json(prompt, opts);
+  }
+  function doneText(extra) {
+    var s = state.box.size, sp = state.spec, est = (sp.params || []).filter(function (p) { return p.critical && p.source === 'estimate'; }).length;
+    return 'Done. ' + (sp.name || 'Part') + ', ' + mm(s[0]) + ' × ' + mm(s[1]) + ' × ' + mm(s[2]) + ' mm.' + (extra || '')
+      + (est ? ' ' + est + ' critical size' + (est > 1 ? 's are estimates' : ' is an estimate') + '. Measure and correct ' + (est > 1 ? 'them' : 'it') + ' under Size and dimensions.' : '');
+  }
+  function report(e) {
+    var code = e && e.code;
+    if (code === 'cancelled') { setStatus($('status'), 'Stopped.'); return; }
+    if (code === 'build_failed') {
+      setStatus($('status'), 'The design could not be built into a solid (' + (e.message || 'unknown problem') + '). Try again or reword the description.', true);
+      return;
+    }
+    setStatus($('status'), ERR[code] || 'Something went wrong on the way to Claude. Try again.', true);
+    if (code === 'not_granted' || code === 'sampling_disabled') { sample = null; setBusy(false); }
+  }
+
+  function inputs() {
+    return {
+      text: $('prompt').value.trim(), photo: state.photo,
+      ref: Math.min(Number($('refSize').value) || 0, 2000),
+      measures: state.measures
+    };
+  }
+
+  async function design(prompt, inp, label, locked) {
+    if (!sample || state.busy) return;
+    ctl = new AbortController();
+    setBusy(true);
+    var built = false;
+    try {
+      working(label);
+      var spec = await call(prompt, inp && inp.photo);
+      if (spec && locked) spec.params = mergeParams(spec.params, locked);
+      try { await loadSpec(spec, building($('status'), 'Sculpting the surface…')); }
+      catch (e) { throw { code: 'build_failed', message: e && e.message }; }
+      built = true;
+      $('change').value = '';
+
+      if ($('refine').checked && state.canSeeImages && three && !ctl.signal.aborted) {
+        await new Promise(function (r) { requestAnimationFrame(function () { r(); }); });
+        var sheet = await contactSheet(inp && inp.photo);
+        if (sheet) {
+          working('First pass built. Checking the renders and the measurements…');
+          var keep = state.spec.params.filter(function (p) { return p.source !== 'estimate'; });
+          var better = await call(refinePrompt(inp), sheet);
+          if (better) better.params = mergeParams(better.params, keep.concat(state.spec.params.filter(function (p) { return p.source === 'estimate'; })));
+          await loadSpec(better, building($('status'), 'Sculpting the refined surface…'));
+        }
+      }
+      setBusy(false);
+      setStatus($('status'), doneText());
+    } catch (e) {
+      setBusy(false);
+      if (built) {
+        setStatus($('status'), doneText(e && e.code === 'cancelled' ? ' Refining was stopped.' : ' The refining pass did not finish, so this is the first pass.'));
+        return;
+      }
+      report(e);
+    }
+  }
+
+  async function plan(inp) {
+    if (!sample || state.busy) return;
+    ctl = new AbortController();
+    setBusy(true);
+    try {
+      working('Working out the dimensions…');
+      var p = await call(planPrompt(inp), inp.photo);
+      var params = normParams(p && p.params);
+      if (!params.length) throw { code: 'invalid_json' };
+      state.pending = { inp: inp, name: p.name, summary: p.summary, params: params };
+      setBusy(false);
+      showPlan();
+      setStatus($('status'), '');
+      $('planBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      setBusy(false);
+      report(e);
+    }
+  }
+
+  function planHint() {
+    var pd = state.pending;
+    if (!pd) return;
+    var n = pd.params.filter(function (p) { return p.critical && p.source === 'estimate'; }).length;
+    $('planHint').textContent = n
+      ? n + ' critical size' + (n > 1 ? 's are estimates' : ' is an estimate') + ', highlighted below. The part is only as accurate as these numbers, so measure ' + (n > 1 ? 'them' : 'it') + ' if you can.'
+      : 'Every critical size comes from you, your photo or a published standard.';
+  }
+  function showPlan() {
+    var pd = state.pending;
+    $('planBox').hidden = !pd;
+    if (!pd) return;
+    $('planName').textContent = pd.name || 'Part';
+    $('planSummary').textContent = pd.summary || '';
+    paramRows($('planList'), pd.params, function (p, v) { p.mm = v; p.source = 'user'; planHint(); }, { factor: 1, checks: false });
+    planHint();
+  }
+
+  $('makeBtn').addEventListener('click', function () {
+    var inp = inputs();
+    if (!inp.text && !inp.photo) { setStatus($('status'), 'Describe the part or add a photo first.', true); $('prompt').focus(); return; }
+    store('cpm.prompt', inp.text);
+    state.pending = null; showPlan();
+    if ($('confirm').checked) plan(inp);
+    else design(designPrompt(inp, null), inp, inp.photo ? 'Studying the photo and designing the part…' : 'Designing the part and working out dimensions…');
+  });
+  $('buildBtn').addEventListener('click', function () {
+    var pd = state.pending;
+    if (!pd) return;
+    state.pending = null; showPlan();
+    var locked = pd.params.map(function (p) { return Object.assign({}, p); });
+    design(designPrompt(pd.inp, locked), pd.inp, 'Designing the part around your dimensions…', locked);
+  });
+  $('cancelPlan').addEventListener('click', function () { state.pending = null; showPlan(); setStatus($('status'), ''); });
+  $('changeBtn').addEventListener('click', function () {
+    var text = $('change').value.trim();
+    if (!text) { setStatus($('status'), 'Say what to change first.', true); $('change').focus(); return; }
+    design(changePrompt(text), { text: text }, 'Reworking the part…');
+  });
+  $('stopBtn').addEventListener('click', function () { if (ctl) ctl.abort(); });
+
+  /* ---------- files ---------- */
+  function sheetText() {
+    var sp = state.spec || {}, s = state.box.size, out = [];
+    out.push((sp.name || 'Part') + '', '');
+    if (sp.summary) out.push(sp.summary, '');
+    out.push('Overall size: ' + mm(s[0]) + ' x ' + mm(s[1]) + ' x ' + mm(s[2]) + ' mm (X width, Y depth, Z height)');
+    out.push('Solid volume: ' + (Math.abs(Core.volume(state.pos, state.idx)) / 1000).toFixed(1) + ' cm3');
+    out.push('Mesh: ' + (state.idx.length / 3) + ' triangles, surface sampled every ' + state.cell.toFixed(2) + ' mm');
+    out.push('Units in both model files: millimetres', '');
+    if (state.factor !== null && Array.isArray(sp.params) && sp.params.length) {
+      out.push('Dimensions (source in brackets)');
+      sp.params.forEach(function (p) {
+        out.push('  ' + p.label + ': ' + num2(p.mm * state.factor) + ' mm [' + SOURCES[p.source] + (p.critical ? ', critical' : '') + ']');
+        if (p.source === 'estimate' && p.note) out.push('      Measure: ' + p.note);
+      });
+      out.push('');
+    }
+    if (Array.isArray(sp.assumptions) && sp.assumptions.length) {
+      out.push('Assumptions');
+      sp.assumptions.forEach(function (a) { out.push('  - ' + a); });
+      out.push('');
+    }
+    if (sp.print_notes) out.push('Printing: ' + sp.print_notes, '');
+    out.push('Printer: Elegoo Centauri Carbon, build space 256 x 256 x 256 mm.');
+    out.push('To print: open the .stl or .3mf in ElegooSlicer, choose the Centauri Carbon profile, slice, then send the result to the printer.');
+    out.push('Before a long print, check any size marked Estimate, or print a thin test slice of the fitting area first.');
+    return out.join('\r\n') + '\r\n';
+  }
+
+  $('saveBtn').addEventListener('click', async function () {
+    if (!downloads || !state.pos) return;
+    var name = slug(state.spec && state.spec.name), st = $('saveStatus'), btn = this, zip;
+    btn.disabled = true;
+    setStatus(st, 'Packing the files…');
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      zip = await Core.zip([
+        { name: name + '.stl', data: Core.stl(state.pos, state.idx, name) },
+        { name: name + '.3mf', data: await Core.threeMF(state.pos, state.idx, name) },
+        { name: name + '-dimensions.txt', data: Core.utf8(sheetText()) }
+      ]);
+    } catch (e) {
+      btn.disabled = false;
+      setStatus(st, 'The files could not be packed. Try again.', true);
+      return;
+    }
+    try {
+      await downloads.save({ filename: name + '-centauri.zip', data: new Blob([zip]) });
+      setStatus(st, 'Downloaded ' + name + '-centauri.zip (' + (zip.length / 1048576).toFixed(1) + ' MB). Unzip it, then open the STL or 3MF in ElegooSlicer.');
+    } catch (e) {
+      var code = e && e.code;
+      if (code === 'declined') setStatus(st, 'Download cancelled.');
+      else if (code === 'rate_limited') setStatus(st, 'A download prompt is already open. Answer it, then try again.', true);
+      else setStatus(st, 'Downloads are not available in this view.', true);
+    }
+    btn.disabled = false;
+  });
+
+  /* ---------- start ---------- */
+  var savedColor = recall('cpm2.color'), savedFinish = recall('cpm2.finish');
+  if (savedColor && FILAMENTS.some(function (f) { return f[1] === savedColor; })) {
+    state.color = savedColor;
+    sw.querySelectorAll('.swatch').forEach(function (x, i) { x.setAttribute('aria-pressed', String(FILAMENTS[i][1] === savedColor)); });
+  }
+  if (savedFinish && FINISH[savedFinish]) { state.finish = savedFinish; $('finish').value = savedFinish; }
+  initThree();
+
+  var saved = null;
+  try { saved = JSON.parse(recall('cpm3.spec') || 'null'); } catch (e) { saved = null; }
+  $('prompt').value = recall('cpm.prompt') || '';
+  $('makeBtn').disabled = true; $('changeBtn').disabled = true; $('saveBtn').disabled = true;
+
+  loadSpec(saved || EXAMPLE).catch(function () { return loadSpec(EXAMPLE); }).then(function () {
+    if (state.spec === EXAMPLE && !$('status').textContent) setStatus($('status'), 'A sample hook is loaded. Open Size and dimensions to edit any size and watch it rebuild.');
+  }, function () { setStatus($('status'), 'The starter part could not be built.', true); });
+
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('sample').then(function (s) {
+      sample = s || null;
+      if (!sample) { setStatus($('status'), 'Claude is not available in this view, so new designs are off. Sizing, dimension edits and download still work.'); return; }
+      $('makeBtn').disabled = false; $('changeBtn').disabled = false; $('buildBtn').disabled = false;
+      return sample.limits().then(function (l) {
+        state.canSeeImages = !!(l && l.images);
+        $('photoBlock').hidden = !state.canSeeImages;
+        $('refineRow').hidden = !state.canSeeImages;
+      }, function () { /* no photos */ });
+    });
+    window.claude.use('downloads').then(function (d) {
+      downloads = d || null;
+      if (downloads) $('saveBtn').disabled = false;
+      else setStatus($('saveStatus'), 'Downloads are not available in this view. Open the page in Claude to save files.');
+    });
+  } else {
+    setStatus($('status'), 'Open this page in Claude to design new parts and download files.');
+  }
+})();
+
+</script>
+</body>
+</html>
+
+</body></html>
